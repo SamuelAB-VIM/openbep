@@ -55,14 +55,15 @@ A model often has levels that are not floors: landings, tops of walls. The dashb
 
 ```
 {
-  "format": "openbep-organized-levels", "formatVersion": "1.0",
+  "format": "openbep-organized-levels", "formatVersion": "1.1",
   "levels": ["Ground floor", "Second floor"],
   "elements": [{ "document": "House.rvt", "id": 1234, "level": "Second floor" }]
 }
 ```
 
 - `levels`: every level kept, lowest first.
-- `elements`: the Revit element ID, the Revit document it is in, and its level. An element that is not listed keeps the model's own level.
+- `elements`: the Revit element ID, the Revit document it is in, and its level. An element that is not listed keeps the model's own level. `"level": null` says the element is on no level. That is new in 1.1; files saved as 1.0 still open.
+- A level can have another name than in the model. The dashboard then renames the level of the model that holds most of its elements.
 
 The dashboard only reads the result. It does not work out which level an element should be on.
 
