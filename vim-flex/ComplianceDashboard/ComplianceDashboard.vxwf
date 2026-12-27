@@ -1,0 +1,10 @@
+{
+  "$schema": "../vxwf.schema.json",
+  "name": "ComplianceDashboard",
+  "version": "0.1.0",
+  "author": "Claude",
+  "company": "VIM AEC",
+  "menu": "Compliance",
+  "category": "Model Checks",
+  "entry": "index.html"
+}

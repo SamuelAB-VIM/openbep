@@ -68,6 +68,8 @@ elements[]        one per model element of a category that any element type of t
                   a model made in French Revit (Portes) is read the same way as one made in English
   family, type    family and type names
   level           the element's level name; "" when it has none; leave the key out for elements that never have one
+  organizedLevel  optional: the level the element belongs to after the levels were organized in another tool. The
+                  element lists group by it when it is there. The model rules still read `level`, the model's own
   workset         workset name
   material        the element's main material name; leave the key out for categories without materials
   values          { Revit parameter name: value as Revit shows it }

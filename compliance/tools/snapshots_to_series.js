@@ -229,7 +229,7 @@ function buildElements(F, H, vin, reqMid, meta) {
   const strings = [''], sid = new Map([['', 0]]), S = x => { x = x || ''; if (!sid.has(x)) { sid.set(x, strings.length); strings.push(x); } return sid.get(x); };
   const elements = [];
   who.forEach(w => { const e = w.e, r = req.get(w);
-    elements.push([e.id, S(w.doc), S(e.workset), S(e.category), S(e.family), S(e.type), S(e.level), r, r & ~(bad.get(w) || 0)]); });
+    elements.push([e.id, S(w.doc), S(e.workset), S(e.category), S(e.family), S(e.type), S(e.organizedLevel || e.level), r, r & ~(bad.get(w) || 0)]); });
   return { format: 'openbep-compliance-elements', formatVersion: '0.1', ...(H.example ? { example: true, note: H.note } : {}),
     project: { name: H.plan.name }, model: meta.model, version: meta.version,
     checks: checks.map(c => ({ id: c.id, label: c.label, icon: c.icon || 'value', help: c.help || '', parameter: c.parameter || c.requirements.map(id => labelOf(F, id)).filter(Boolean).slice(0, 6).join(', ') + (c.requirements.length > 6 ? ', …' : ''), on: 'element' })),
