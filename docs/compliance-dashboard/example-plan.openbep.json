@@ -1,0 +1,1066 @@
+{
+ "example": false,
+ "step": 1,
+ "due": "uses",
+ "lang": "en",
+ "coreEl": false,
+ "elUse": {
+  "light_fixture": true,
+  "door": true,
+  "wall_interior": true,
+  "wall_exterior": true,
+  "air_terminal": true,
+  "ahu": true,
+  "structural_column": true,
+  "plumbing_fixture": true,
+  "footing": true,
+  "pile": false,
+  "retaining_wall": false,
+  "slab": true,
+  "roof": true,
+  "beam": true,
+  "structural_member": false,
+  "rebar": false,
+  "curtain_wall": true,
+  "window": true,
+  "ceiling": true,
+  "stair": true,
+  "ramp": false,
+  "railing": true,
+  "furniture_casework": true,
+  "specialty_equipment": true,
+  "elevator": false,
+  "duct": true,
+  "damper": false,
+  "pipe": true,
+  "valve": false,
+  "pump": false,
+  "boiler": false,
+  "chiller": false,
+  "cooling_tower": false,
+  "fan": false,
+  "vav_box": false,
+  "heat_exchanger": false,
+  "water_heater": true,
+  "sprinkler": false,
+  "fire_alarm_device": true,
+  "distribution_board": true,
+  "transformer": false,
+  "generator": false,
+  "cable_carrier": false,
+  "wiring_device": true,
+  "comm_security_device": false,
+  "project": false,
+  "space": true,
+  "zone": false,
+  "site_terrain": false,
+  "paving_parking": false,
+  "utility_pipe": false,
+  "utility_structure": false,
+  "road_pavement": false,
+  "road_barrier": false,
+  "signage": false,
+  "rail_track": false,
+  "rail_turnout": false,
+  "rail_signal": false,
+  "ocs_support": false,
+  "rail_platform": false,
+  "bridge_superstructure": false,
+  "bridge_substructure": false,
+  "bridge_bearing": false,
+  "tunnel_lining": false,
+  "baggage_handling": false,
+  "boarding_bridge": false,
+  "hv_transformer": false,
+  "hv_breaker": false,
+  "hv_gis": false,
+  "hv_instrument": false,
+  "hv_bus": false,
+  "hv_protection_panel": false,
+  "hv_grounding": false,
+  "hv_duct_bank": false,
+  "hv_cable": false,
+  "tline_structure": false,
+  "tline_conductor": false,
+  "row_corridor": false
+ },
+ "lb": {
+  "off": {
+   "door|ifc_export_class": 1,
+   "door|status": 1,
+   "door|asset_identifier": 1,
+   "door|barcode": 1,
+   "door|space_ref": 1,
+   "door|stc": 1,
+   "door|door_accessible": 1,
+   "door|door_fire_exit": 1,
+   "door|door_glazing_area": 1,
+   "wall_interior|ifc_export_class": 1,
+   "wall_interior|status": 1,
+   "wall_interior|stc": 1,
+   "wall_interior|astc": 1,
+   "wall_interior|wall_compartmentation": 1,
+   "wall_exterior|ifc_export_class": 1,
+   "wall_exterior|status": 1,
+   "wall_exterior|stc": 1,
+   "structural_column|ifc_export_class": 1,
+   "structural_column|status": 1,
+   "footing|ifc_export_class": 1,
+   "footing|status": 1,
+   "slab|ifc_export_class": 1,
+   "slab|status": 1,
+   "slab|stc": 1,
+   "slab|astc": 1,
+   "slab|iic": 1,
+   "slab|wall_compartmentation": 1,
+   "roof|ifc_export_class": 1,
+   "roof|status": 1,
+   "roof|asset_identifier": 1,
+   "beam|ifc_export_class": 1,
+   "beam|status": 1,
+   "window|ifc_export_class": 1,
+   "window|status": 1,
+   "window|asset_identifier": 1,
+   "window|space_ref": 1,
+   "window|stc": 1,
+   "window|glz_bird_friendly": 1,
+   "curtain_wall|ifc_export_class": 1,
+   "curtain_wall|status": 1,
+   "curtain_wall|asset_identifier": 1,
+   "curtain_wall|stc": 1,
+   "curtain_wall|glz_bird_friendly": 1,
+   "ceiling|ifc_export_class": 1,
+   "ceiling|status": 1,
+   "stair|ifc_export_class": 1,
+   "stair|status": 1,
+   "stair|circ_accessible": 1,
+   "stair|circ_fire_exit": 1,
+   "railing|ifc_export_class": 1,
+   "railing|status": 1,
+   "space|ifc_export_class": 1,
+   "space|status": 1,
+   "space|circ_accessible": 1,
+   "furniture_casework|ifc_export_class": 1,
+   "furniture_casework|status": 1,
+   "furniture_casework|asset_identifier": 1,
+   "furniture_casework|barcode": 1,
+   "furniture_casework|space_ref": 1,
+   "specialty_equipment|ifc_export_class": 1,
+   "specialty_equipment|status": 1,
+   "specialty_equipment|asset_identifier": 1,
+   "specialty_equipment|barcode": 1,
+   "specialty_equipment|space_ref": 1,
+   "light_fixture|ifc_export_class": 1,
+   "light_fixture|status": 1,
+   "light_fixture|asset_identifier": 1,
+   "light_fixture|barcode": 1,
+   "light_fixture|space_ref": 1,
+   "plumbing_fixture|ifc_export_class": 1,
+   "plumbing_fixture|status": 1,
+   "plumbing_fixture|asset_identifier": 1,
+   "plumbing_fixture|barcode": 1,
+   "plumbing_fixture|space_ref": 1,
+   "plumbing_fixture|pf_accessible": 1,
+   "plumbing_fixture|pf_fixture_units": 1,
+   "ahu|ifc_export_class": 1,
+   "ahu|status": 1,
+   "ahu|asset_identifier": 1,
+   "ahu|barcode": 1,
+   "ahu|space_ref": 1,
+   "water_heater|ifc_export_class": 1,
+   "water_heater|status": 1,
+   "water_heater|asset_identifier": 1,
+   "water_heater|barcode": 1,
+   "water_heater|space_ref": 1,
+   "air_terminal|ifc_export_class": 1,
+   "air_terminal|status": 1,
+   "air_terminal|space_ref": 1,
+   "duct|ifc_export_class": 1,
+   "duct|status": 1,
+   "pipe|ifc_export_class": 1,
+   "pipe|status": 1,
+   "distribution_board|ifc_export_class": 1,
+   "distribution_board|status": 1,
+   "distribution_board|asset_identifier": 1,
+   "distribution_board|barcode": 1,
+   "distribution_board|space_ref": 1,
+   "wiring_device|ifc_export_class": 1,
+   "wiring_device|status": 1,
+   "wiring_device|space_ref": 1,
+   "fire_alarm_device|ifc_export_class": 1,
+   "fire_alarm_device|status": 1,
+   "fire_alarm_device|asset_identifier": 1,
+   "fire_alarm_device|barcode": 1,
+   "fire_alarm_device|space_ref": 1,
+   "wall_interior|fire_resistance_min": 1,
+   "door|fire_protection_min": 1,
+   "window|fire_protection_min": 1,
+   "curtain_wall|fire_resistance_min": 1,
+   "ceiling|fire_resistance_min": 1,
+   "stair|fire_resistance_min": 1,
+   "roof|fire_resistance_min": 1,
+   "beam|fire_resistance_min": 1,
+   "beam|stl_fire_protection": 1
+  }
+ },
+ "lod": {
+  "arch.5.prelim": "200",
+  "arch.5.final": "300",
+  "arch.5.constr": "300",
+  "arch.5.ops": "300",
+  "t.window.ops": "500",
+  "t.roof.ops": "500",
+  "t.ahu.ops": "500",
+  "t.water_heater.ops": "500",
+  "t.plumbing_fixture.ops": "500",
+  "t.specialty_equipment.ops": "500"
+ },
+ "project": {
+  "name": "New hillside house (made-up project)",
+  "owner": "Private owner (fictional)",
+  "juris": "private",
+  "asset": "residential",
+  "renovation": false,
+  "stages": {
+   "plan": true,
+   "concept": true,
+   "prelim": true,
+   "final": true,
+   "constr": true,
+   "ops": true
+  },
+  "current": "final",
+  "sensitivity": "public",
+  "interfaces": false,
+  "deliv": "dbb"
+ },
+ "opts": {
+  "survey.topo": true,
+  "site.geo": true,
+  "site.climate": true,
+  "program.rooms": true,
+  "authoring.native": true,
+  "authoring.coords": true,
+  "authoring.share": true,
+  "doc2d.main": true,
+  "doc2d.check": true,
+  "review.meetings": true,
+  "review.viewer": true,
+  "review.issues": true,
+  "viz.artistic": true,
+  "energy.each": true,
+  "code.plans": true,
+  "code.part9": true,
+  "qto.main": true,
+  "qto.uniformat": true,
+  "coord.visual": true,
+  "coord.cycle": true,
+  "asbuilt.redlines": true,
+  "asbuilt.lod500": true,
+  "handover.list": true,
+  "maint.tasks": true
+ },
+ "ms": {
+  "start": "2026-08-10",
+  "exist": "2026-08-28",
+  "concept": "2026-09-25",
+  "freeze": "2026-10-09",
+  "prelim50": "2026-10-30",
+  "prelim100": "2026-11-27",
+  "final50": "2027-02-12",
+  "final90": "2027-04-23",
+  "final100": "2027-05-28",
+  "award": "2027-07-09",
+  "cstart": "2027-08-16",
+  "subst": "2028-09-29",
+  "handover": "2028-11-10",
+  "ops12": "2029-11-09"
+ },
+ "firms": [
+  {
+   "role": "Architect",
+   "name": "Architecture firm (fictional)",
+   "disc": "Architecture and interiors, leads the BIM work",
+   "contact": "A. Tremblay",
+   "email": "",
+   "phone": "",
+   "stations": 6,
+   "cpu": "",
+   "ram": 32,
+   "gpu": "",
+   "tested": true,
+   "ai": "none",
+   "aiUses": {},
+   "access": "read",
+   "conn": "",
+   "host": "canada",
+   "checker": "",
+   "auth": "revit"
+  },
+  {
+   "role": "Structural engineer",
+   "name": "Structural firm (fictional)",
+   "disc": "Structure",
+   "contact": "S. Roy",
+   "email": "",
+   "phone": "",
+   "stations": 6,
+   "cpu": "",
+   "ram": 32,
+   "gpu": "",
+   "tested": true,
+   "ai": "none",
+   "aiUses": {},
+   "access": "read",
+   "conn": "",
+   "host": "canada",
+   "checker": "",
+   "auth": "revit"
+  },
+  {
+   "role": "MEP engineer",
+   "name": "Mechanical and electrical firm (fictional)",
+   "disc": "Heating, ventilation, plumbing, electrical",
+   "contact": "M. Chen",
+   "email": "",
+   "phone": "",
+   "stations": 6,
+   "cpu": "",
+   "ram": 32,
+   "gpu": "",
+   "tested": true,
+   "ai": "none",
+   "aiUses": {},
+   "access": "read",
+   "conn": "",
+   "host": "canada",
+   "checker": "",
+   "auth": "revit"
+  },
+  {
+   "role": "Civil engineer",
+   "name": "Civil firm (fictional)",
+   "disc": "Site and drainage",
+   "contact": "J. Martin",
+   "email": "",
+   "phone": "",
+   "stations": 6,
+   "cpu": "",
+   "ram": 32,
+   "gpu": "",
+   "tested": true,
+   "ai": "none",
+   "aiUses": {},
+   "access": "read",
+   "conn": "",
+   "host": "canada",
+   "checker": "",
+   "auth": "revit"
+  }
+ ],
+ "resp": {
+  "arch": {
+   "des": "0",
+   "con": "c"
+  },
+  "str": {
+   "des": "1",
+   "con": "c"
+  },
+  "mech": {
+   "des": "2",
+   "con": "c"
+  },
+  "plumb": {
+   "des": "2",
+   "con": "c"
+  },
+  "fire": {
+   "des": "2",
+   "con": "c"
+  },
+  "elec": {
+   "des": "2",
+   "con": "c"
+  },
+  "civil": {
+   "des": "3",
+   "con": "c"
+  }
+ },
+ "owner": {
+  "cap": {
+   "have": 2,
+   "advName": "B. Wong",
+   "advOrg": "BIM adviser (fictional)",
+   "advH": 6,
+   "train": 4
+  },
+  "maturity": 1,
+  "goals": {
+   "cost": true,
+   "change": true,
+   "handover": true
+  },
+  "review": 5,
+  "decide": 5,
+  "records": 10,
+  "rfi": 3,
+  "provides": {
+   "surveys": true,
+   "program": true,
+   "access": true,
+   "decider": true
+  },
+  "lead": {
+   "name": "L. Gagnon",
+   "org": "Owner's representative (fictional)",
+   "email": "l.gagnon@example.com",
+   "phone": "514-555-0100",
+   "yrs": 10,
+   "cert": true,
+   "pc": "ws"
+  },
+  "quality": "assess",
+  "tolerance": "",
+  "conseq": {},
+  "air": {
+   "classes": {
+    "mech": true,
+    "plumb": true,
+    "doors": false
+   },
+   "system": "Homeowner manual",
+   "set": "team",
+   "who": "contractor"
+  },
+  "ops": {
+   "name": "L. Gagnon",
+   "org": "Owner's representative (fictional)",
+   "email": "l.gagnon@example.com"
+  },
+  "design": {
+   "options": 2,
+   "hours": 40,
+   "rate": 150,
+   "show": "biweekly"
+  }
+ },
+ "records": [
+  {
+   "type": "survey",
+   "disc": "civil",
+   "cover": "all",
+   "parts": "",
+   "madeBy": "surveyor",
+   "made": "2026",
+   "updated": "",
+   "legib": "clear",
+   "avail": "now",
+   "rel": "good",
+   "err": "1"
+  }
+ ],
+ "people": [
+  {
+   "name": "T. Bergeron",
+   "role": "scan",
+   "firm": 3,
+   "skill": "senior",
+   "pct": 30,
+   "proof": "Site survey and as-built checks",
+   "email": "team@example.com",
+   "phone": "514-555-0200",
+   "yrs": 9,
+   "yrsTool": 7,
+   "test": "pass",
+   "sample": "good",
+   "refs": "sat",
+   "cv": true,
+   "pc": {
+    "type": "ws",
+    "ghz": 3.6,
+    "cores": 12,
+    "ram": 64,
+    "gpu": "Workstation GPU",
+    "vram": 12,
+    "sw": "Revit, Navisworks"
+   }
+  },
+  {
+   "name": "A. Tremblay",
+   "role": "bimm",
+   "firm": 0,
+   "skill": "senior",
+   "pct": 20,
+   "proof": "BIM lead on 6 custom houses",
+   "email": "team@example.com",
+   "phone": "514-555-0200",
+   "yrs": 9,
+   "yrsTool": 7,
+   "test": "pass",
+   "sample": "good",
+   "refs": "sat",
+   "cv": true,
+   "pc": {
+    "type": "ws",
+    "ghz": 3.6,
+    "cores": 12,
+    "ram": 64,
+    "gpu": "Workstation GPU",
+    "vram": 12,
+    "sw": "Revit, Navisworks"
+   }
+  },
+  {
+   "name": "N. Okafor",
+   "role": "coord",
+   "firm": 0,
+   "skill": "senior",
+   "pct": 80,
+   "proof": "Coordinated 4 custom houses",
+   "email": "team@example.com",
+   "phone": "514-555-0200",
+   "yrs": 9,
+   "yrsTool": 7,
+   "test": "pass",
+   "sample": "good",
+   "refs": "sat",
+   "cv": true,
+   "pc": {
+    "type": "ws",
+    "ghz": 3.6,
+    "cores": 12,
+    "ram": 64,
+    "gpu": "Workstation GPU",
+    "vram": 12,
+    "sw": "Revit, Navisworks"
+   }
+  },
+  {
+   "name": "P. Singh",
+   "role": "mod",
+   "firm": 0,
+   "skill": "senior",
+   "pct": 100,
+   "proof": "Architectural modeller",
+   "email": "team@example.com",
+   "phone": "514-555-0200",
+   "yrs": 9,
+   "yrsTool": 7,
+   "test": "pass",
+   "sample": "good",
+   "refs": "sat",
+   "cv": true,
+   "pc": {
+    "type": "ws",
+    "ghz": 3.6,
+    "cores": 12,
+    "ram": 64,
+    "gpu": "Workstation GPU",
+    "vram": 12,
+    "sw": "Revit, Navisworks"
+   }
+  },
+  {
+   "name": "S. Roy",
+   "role": "mod",
+   "firm": 1,
+   "skill": "senior",
+   "pct": 60,
+   "proof": "Wood and steel house frames",
+   "email": "team@example.com",
+   "phone": "514-555-0200",
+   "yrs": 9,
+   "yrsTool": 7,
+   "test": "pass",
+   "sample": "good",
+   "refs": "sat",
+   "cv": true,
+   "pc": {
+    "type": "ws",
+    "ghz": 3.6,
+    "cores": 12,
+    "ram": 64,
+    "gpu": "Workstation GPU",
+    "vram": 12,
+    "sw": "Revit, Navisworks"
+   }
+  },
+  {
+   "name": "M. Chen",
+   "role": "mod",
+   "firm": 2,
+   "skill": "senior",
+   "pct": 60,
+   "proof": "House heating, ventilation and plumbing",
+   "email": "team@example.com",
+   "phone": "514-555-0200",
+   "yrs": 9,
+   "yrsTool": 7,
+   "test": "pass",
+   "sample": "good",
+   "refs": "sat",
+   "cv": true,
+   "pc": {
+    "type": "ws",
+    "ghz": 3.6,
+    "cores": 12,
+    "ram": 64,
+    "gpu": "Workstation GPU",
+    "vram": 12,
+    "sw": "Revit, Navisworks"
+   }
+  },
+  {
+   "name": "D. Lavoie",
+   "role": "energy",
+   "firm": 2,
+   "skill": "senior",
+   "pct": 30,
+   "proof": "Energy models of houses",
+   "email": "team@example.com",
+   "phone": "514-555-0200",
+   "yrs": 9,
+   "yrsTool": 7,
+   "test": "pass",
+   "sample": "good",
+   "refs": "sat",
+   "cv": true,
+   "pc": {
+    "type": "ws",
+    "ghz": 3.6,
+    "cores": 12,
+    "ram": 64,
+    "gpu": "Workstation GPU",
+    "vram": 12,
+    "sw": "Revit, Navisworks"
+   }
+  },
+  {
+   "name": "C. Moreau",
+   "role": "viz",
+   "firm": 0,
+   "skill": "senior",
+   "pct": 20,
+   "proof": "House renderings",
+   "email": "team@example.com",
+   "phone": "514-555-0200",
+   "yrs": 9,
+   "yrsTool": 7,
+   "test": "pass",
+   "sample": "good",
+   "refs": "sat",
+   "cv": true,
+   "pc": {
+    "type": "ws",
+    "ghz": 3.6,
+    "cores": 12,
+    "ram": 64,
+    "gpu": "Workstation GPU",
+    "vram": 12,
+    "sw": "Revit, Navisworks"
+   }
+  },
+  {
+   "name": "R. Dubois",
+   "role": "code",
+   "firm": 0,
+   "skill": "senior",
+   "pct": 20,
+   "proof": "Part 9 code reviews",
+   "email": "team@example.com",
+   "phone": "514-555-0200",
+   "yrs": 9,
+   "yrsTool": 7,
+   "test": "pass",
+   "sample": "good",
+   "refs": "sat",
+   "cv": true,
+   "pc": {
+    "type": "ws",
+    "ghz": 3.6,
+    "cores": 12,
+    "ram": 64,
+    "gpu": "Workstation GPU",
+    "vram": 12,
+    "sw": "Revit, Navisworks"
+   }
+  },
+  {
+   "name": "E. Haddad",
+   "role": "est",
+   "firm": 0,
+   "skill": "senior",
+   "pct": 25,
+   "proof": "House cost plans",
+   "email": "team@example.com",
+   "phone": "514-555-0200",
+   "yrs": 9,
+   "yrsTool": 7,
+   "test": "pass",
+   "sample": "good",
+   "refs": "sat",
+   "cv": true,
+   "pc": {
+    "type": "ws",
+    "ghz": 3.6,
+    "cores": 12,
+    "ram": 64,
+    "gpu": "Workstation GPU",
+    "vram": 12,
+    "sw": "Revit, Navisworks"
+   }
+  },
+  {
+   "name": "M. Chen",
+   "role": "fm",
+   "firm": 2,
+   "skill": "senior",
+   "pct": 20,
+   "proof": "Homeowner manuals",
+   "email": "team@example.com",
+   "phone": "514-555-0200",
+   "yrs": 9,
+   "yrsTool": 7,
+   "test": "pass",
+   "sample": "good",
+   "refs": "sat",
+   "cv": true,
+   "pc": {
+    "type": "ws",
+    "ghz": 3.6,
+    "cores": 12,
+    "ram": 64,
+    "gpu": "Workstation GPU",
+    "vram": 12,
+    "sw": "Revit, Navisworks"
+   }
+  }
+ ],
+ "comm": {
+  "channel": "teams",
+  "shared": true,
+  "ownerIn": true,
+  "logged": true,
+  "respH": 24,
+  "cadence": "weekly",
+  "issues": "bcf",
+  "cde": "lead",
+  "cdeName": "Shared project site run by the architect",
+  "keep": true,
+  "projAcct": true,
+  "kpNotice": 10,
+  "kpOverlap": 5,
+  "kpApprove": true,
+  "kpEqual": true,
+  "kpNote": true
+ },
+ "practices": {
+  "least": true,
+  "harness": true,
+  "approval": true,
+  "log": true,
+  "creds": true,
+  "untrusted": true,
+  "rollback": true,
+  "sensitive": true
+ },
+ "award": "qp",
+ "raci": {
+  "bep": "lead",
+  "fed": "lead",
+  "qc": "disc",
+  "cde": "lead",
+  "lod": "owner",
+  "asset": "owner",
+  "asb": "contractor",
+  "accept": "owner"
+ },
+ "info": {
+  "prec": "model",
+  "crs": "mtm",
+  "naming": "simple",
+  "split": "One model per discipline",
+  "datum": "Shared coordinates from the land survey"
+ },
+ "locks": {
+  "coords": true,
+  "units": true,
+  "ifc": true,
+  "grids": true,
+  "split": true,
+  "naming": true,
+  "cdeL": true,
+  "lodL": true
+ },
+ "contract": {
+  "fund": "private",
+  "fee": "incl",
+  "hold": 10,
+  "cont": 7,
+  "contBy": "owner",
+  "coMk": 10,
+  "coLimit": 5000,
+  "coDays": 5,
+  "co": {
+   "coCause": true,
+   "coItem": true,
+   "coWritten": true
+  },
+  "coErr": "insurer",
+  "pay": {
+   "concept": 15,
+   "prelim100": 20,
+   "final100": 35,
+   "subst": 20,
+   "handover": 10
+  },
+  "lev": {
+   "bepPay": true,
+   "bepAcc": true
+  }
+ },
+ "ud": {
+  "survey": {
+   "tool": "Total station and GPS survey of the lot",
+   "by": "surveyor",
+   "chk": "owner",
+   "due": "exist",
+   "qa": "Survey closes on the lot corners",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "site": {
+   "tool": "Revit site model from the survey",
+   "by": "f3",
+   "chk": "owner",
+   "due": "concept",
+   "qa": "Site model within 25 mm of the survey",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "program": {
+   "tool": "Room list agreed with the family",
+   "by": "lead",
+   "chk": "owner",
+   "due": "concept",
+   "qa": "Areas within 3 % of the room list",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "authoring": {
+   "tool": "Revit",
+   "by": "lead",
+   "chk": "owner",
+   "due": "prelim50",
+   "qa": "Each firm checks its element requirements before sharing",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "doc2d": {
+   "tool": "Revit sheets",
+   "by": "lead",
+   "chk": "owner",
+   "due": "final100",
+   "qa": "Sheets compared with the model before each issue",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "review": {
+   "tool": "3D reviews every two weeks",
+   "by": "lead",
+   "chk": "owner",
+   "due": "prelim50",
+   "qa": "Every comment has an owner and a date",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "viz": {
+   "tool": "Rendered images from the model",
+   "by": "lead",
+   "chk": "owner",
+   "due": "prelim100",
+   "qa": "Materials match the finish list",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "energy": {
+   "tool": "Energy model at each milestone",
+   "by": "f2",
+   "chk": "owner",
+   "due": "prelim100",
+   "qa": "Inputs match the design",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "code": {
+   "tool": "Building code review (Part 9)",
+   "by": "f0",
+   "chk": "owner",
+   "due": "prelim100",
+   "qa": "Every result reviewed by the code consultant",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "qto": {
+   "tool": "Quantities by Uniformat II from the model",
+   "by": "f0",
+   "chk": "owner",
+   "due": "final90",
+   "qa": "Quantities within 3 % of the estimate",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "coord": {
+   "tool": "Clash check every two weeks",
+   "by": "lead",
+   "chk": "owner",
+   "due": "final50",
+   "qa": "No open critical clash at a milestone",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "asbuilt": {
+   "tool": "Record model updated from site changes",
+   "by": "contractor",
+   "chk": "owner",
+   "due": "subst",
+   "qa": "Spot check of 10 % of the elements",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "handover": {
+   "tool": "Homeowner manual: products, warranties, dates",
+   "by": "contractor",
+   "chk": "owner",
+   "due": "handover",
+   "qa": "Every serviced product has its warranty",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  },
+  "maint": {
+   "tool": "Maintenance tasks per product",
+   "by": "f2",
+   "chk": "owner",
+   "due": "handover",
+   "qa": "Read through with the family",
+   "cont": "",
+   "fmts": {
+    "native": true
+   }
+  }
+ },
+ "abp": {
+  "arch": {
+   "scope": "all",
+   "meth": "markup",
+   "by": "contractor",
+   "chk": 10,
+   "info": "Changes made on site, hidden work photographed before it is closed in"
+  },
+  "str": {
+   "scope": "all",
+   "meth": "markup",
+   "by": "contractor",
+   "chk": 10,
+   "info": "Changes made on site, hidden work photographed before it is closed in"
+  },
+  "mech": {
+   "scope": "all",
+   "meth": "markup",
+   "by": "contractor",
+   "chk": 10,
+   "info": "Changes made on site, hidden work photographed before it is closed in"
+  },
+  "plumb": {
+   "scope": "all",
+   "meth": "markup",
+   "by": "contractor",
+   "chk": 10,
+   "info": "Changes made on site, hidden work photographed before it is closed in"
+  },
+  "fire": {
+   "scope": "all",
+   "meth": "markup",
+   "by": "contractor",
+   "chk": 10,
+   "info": "Changes made on site, hidden work photographed before it is closed in"
+  },
+  "elec": {
+   "scope": "all",
+   "meth": "markup",
+   "by": "contractor",
+   "chk": 10,
+   "info": "Changes made on site, hidden work photographed before it is closed in"
+  },
+  "civil": {
+   "scope": "all",
+   "meth": "markup",
+   "by": "contractor",
+   "chk": 10,
+   "info": "Changes made on site, hidden work photographed before it is closed in"
+  },
+  "_": {
+   "due": 30
+  }
+ },
+ "mrule": {
+  "unique-value": {
+   "on": true
+  },
+  "warnings-max": {
+   "on": true,
+   "p": {
+    "total": 100
+   }
+  },
+  "no-identical-instances": {
+   "on": true
+  },
+  "one-grid-set": {
+   "on": true
+  },
+  "one-level-set": {
+   "on": true
+  },
+  "elements-on-level": {
+   "on": true
+  },
+  "no-in-place-families": {
+   "on": true,
+   "p": {
+    "maxCount": 3
+   }
+  },
+  "real-material": {
+   "on": true
+  }
+ }
+}

@@ -1,0 +1,65 @@
+# Compliance dashboard (design)
+
+## The question each part answers
+
+| Part | Question |
+|---|---|
+| Two tabs, top right | How far is this model from the plan, and from the code? |
+| Milestone strip, bottom | What is due when, at what LOD, and are we there? |
+| 3D view | Where in the building? |
+| Side panel | What exactly is missing, and on which elements? |
+| Floor plan (later) | Where on the floor? |
+
+## Layout
+
+3D view on the left, floor plan in the middle, side panel on the right, milestones in a strip under the views. On a phone everything stacks.
+
+## Time comes first
+
+A plan asks for more at each milestone, so one score means nothing without a date.
+
+- The strip shows each milestone: name, date, LOD, share filled, target. The page opens on the next one due.
+- **Timeline** is the first list: one row per category, one column per milestone. Each cell has the LOD asked for and the share filled today. A click opens that category at that milestone.
+- An element's own page starts with **Over time**: values filled of values asked for, at each milestone.
+- Final design has three steps: 50 % asks what code review, energy and coordination need. 90 % adds cost and quantities. 100 % adds the chosen products, finishes and operation.
+
+## Colours
+
+- Green: meets the milestone's target. Yellow: at least half of the target. Red: under half. Grey: nothing asked.
+- In one parameter: green filled, red missing.
+- Building code: red failed, yellow needs information, green passed, grey check by hand.
+- The legend always shows the words and the counts. Colour is never the only sign.
+- The same colour is used in 3D, in the lists and later on the floor plan.
+
+## Building code tab
+
+- Opens on **Needs information**, not on Failed. On a design in progress that is the longest list, and the one the user can act on.
+- The first list is the missing facts, sorted by how many checks each would decide ("14 things to fill in the model would decide 29 checks"). It names the parameter to fill where there is one.
+- Under it, the same checks by rule, with the article number, the rule in plain words, the measured value and the value needed.
+- A guard rule lights the railing, not the whole stair.
+
+## One selection everywhere
+
+- Clicking a row, or the element in 3D, does the same thing: the element is shown alone, the camera goes to it, and the panel opens its page.
+- "Show the whole building" is always there while something is picked.
+
+## The floor plan, when it comes
+
+- Same colours as 3D, for the same milestone or the same rule.
+- A click on an element in the plan selects it in 3D and in the panel, and the reverse.
+- Picking an element goes to its floor, zooms to it and outlines it.
+- If an element is on no plan, say so.
+
+So every line and fill on the plan must know its Revit element.
+
+## Honest numbers
+
+- A gap is never a zero, and 99.95 % never rounds up to 100 %.
+- "Not run", "Not measured" and "Nothing required" are shown as words, with the reason.
+- The Level list says whether it uses the model's own levels or an organized levels file.
+- Opening another plan or closing the model clears every number and colour of the old one.
+- Every element row shows its Revit element ID when it has one.
+
+## Words
+
+Revit's own words: Category, Family, Type, Level, Parameter. Milestone names come from the plan.
