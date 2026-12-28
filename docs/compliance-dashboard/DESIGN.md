@@ -22,7 +22,7 @@ A plan asks for more at each milestone, so one score means nothing without a dat
 - With a firms file, the strip has one row per firm. The headline says how many firms are late or under the target: a project is on target only when all its firms are, whatever the average.
 - **Late values.** A value asked at a past milestone that its firm has not met, and still missing, is late. It stays late at every later milestone, and none of them is met until it is filled, even when the share filled is over the target. The share itself does not change.
 - Late comes first everywhere: in the headline, in the firm rows, at the top of every list, and in a colour of its own.
-- **Timeline** is the first list: one row per category, one column per milestone. Each cell has the LOD asked for and the share filled today. A click opens that category at that milestone.
+- **Milestones** is the list with one row per category and one column per milestone. Each cell has the LOD asked for and the share filled today. A click opens that category at that milestone.
 - An element's own page starts with **Over time**: values filled of values asked for, at each milestone.
 - Final design has three steps: 50 % asks what code review, energy and coordination need. 90 % adds cost and quantities. 100 % adds the chosen products, finishes and operation.
 
