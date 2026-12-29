@@ -41,11 +41,16 @@ const FLEX = `(() => { const log = window.__log = { hidden: [], views: [], color
 async function levelUnits() {
   const raw = fs.readFileSync(path.join(ex, 'model.vim')), build = b => FloorPlan.build({ read: FloorPlan.reader(b), key: 'id' }), copy = () => raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length);
   const right = await build(copy()), list = p => p.floors.map(f => [f.name, f.shapes.length, f.rooms.length]); assert.strictEqual(right.units, 1); assert.strictEqual(right.floors.length, 5);
+  const level = async b => { const read = FloorPlan.reader(b), en = await FloorPlan.dir(read, (await FloorPlan.dir(read, 0)).entities[0]); return FloorPlan.dir(read, en['Vim.Level'][0]); };
+  const cols = await level(copy()), both = ['double:Elevation', 'double:ProjectElevation']; assert(both.every(c => c in cols), 'the example file has both heights');
   for (const [unit, k] of [['metres', .3048], ['millimetres', 304.8], ['metres divided by 1,000', .0003048]]) {
-    const b = copy(), read = FloorPlan.reader(b), en = await FloorPlan.dir(read, (await FloorPlan.dir(read, 0)).entities[0]), [at, n] = (await FloorPlan.dir(read, en['Vim.Level'][0]))['double:Elevation'], v = new DataView(b);
-    for (let i = at; i < at + n; i += 8) v.setFloat64(i, v.getFloat64(i, true) * k, true);
+    const b = copy(), v = new DataView(b);
+    for (const c of both) { const [at, n] = cols[c]; for (let i = at; i < at + n; i += 8) v.setFloat64(i, v.getFloat64(i, true) * k, true); }
     const p = await build(b); assert.notStrictEqual(p.units, 1); assert.deepStrictEqual(list(p), list(right), 'every floor when the heights are in ' + unit);
   }
+  // A project with a base height: people read other numbers than where the levels stand in the model.
+  const b = copy(), v = new DataView(b), [at, n] = cols[both[0]]; for (let i = at; i < at + n; i += 8) v.setFloat64(i, v.getFloat64(i, true) + 1017.54, true);
+  const p = await build(b); assert.strictEqual(p.units, 1); assert.deepStrictEqual(list(p), list(right), 'every floor when the project has a base height');
 }
 
 (async () => {

@@ -23,7 +23,7 @@ async function build({ read, key, only, renamed, maxBytes }) {
   const top = await dir(read, 0), g = await dir(read, top.geometry[0]), en = await dir(read, top.entities[0]);
   const G = n => g[Object.keys(g).find(k => k.startsWith('g3d:' + n))] || [0, 0];
   const need = ['vertex:position', 'corner:index', 'mesh:submeshoffset', 'submesh:indexoffset', 'instance:transform', 'instance:mesh', 'instance:flags'].map(G);
-  if (need.reduce((s, r) => s + r[1], 0) > (maxBytes || 48e6)) return { tooBig: true, floors: [], names: {}, at: {} };
+  if (need.reduce((s, r) => s + r[1], 0) > (maxBytes || 250e6)) return { tooBig: true, floors: [], names: {}, at: {} };
   const b = await read(need), F = i => new Float32Array(own(b[i])), I = i => new Int32Array(own(b[i]));
   const pos = F(0), idx = I(1), mesh = I(2), sub = I(3), tr = F(4), im = I(5), flags = new Uint16Array(own(b[6]));
 
@@ -32,14 +32,15 @@ async function build({ read, key, only, renamed, maxBytes }) {
   const node = await col('Vim.Node', 'index:Vim.Element:Element', Int32Array), name = await col('Vim.Element', 'string:Name', Int32Array);
   const cat = await col('Vim.Element', 'index:Vim.Category:Category', Int32Array), catName = await col('Vim.Category', 'string:Name', Int32Array);
   let id = await col('Vim.Element', 'long:Id', BigInt64Array); if (!id.length) id = await col('Vim.Element', 'int:Id', Int32Array);
-  const z = await col('Vim.Level', 'double:Elevation', Float64Array), lvEl = await col('Vim.Level', 'index:Vim.Element:Element', Int32Array);
+  // Revit gives a level two heights: the one people read, and ProjectElevation, where it stands in the model. They differ when the project has a base height.
+  const proj = await col('Vim.Level', 'double:ProjectElevation', Float64Array), z = proj.some(h => h) ? proj : await col('Vim.Level', 'double:Elevation', Float64Array), read0 = await col('Vim.Level', 'double:Elevation', Float64Array), lvEl = await col('Vim.Level', 'index:Vim.Element:Element', Int32Array);
   const keyOf = e => key === 'index' ? e : Number(id[e]);
 
   const lvOf = await col('Vim.Element', 'index:Vim.Level:Level', Int32Array), units = levelUnits();
   // levels, lowest first, one per height
-  let levels = [...z].map((h, i) => ({ name: (renamed || {})[keyOf(lvEl[i])] || S(name[lvEl[i]]), z: h * units })).filter(l => l.name && (!only || only.includes(l.name))).sort((a, c) => a.z - c.z);
+  let levels = [...z].map((h, i) => ({ name: (renamed || {})[keyOf(lvEl[i])] || S(name[lvEl[i]]), z: h * units, height: read0[i] * units })).filter(l => l.name && (!only || only.includes(l.name))).sort((a, c) => a.z - c.z);
   levels = levels.filter((l, i) => !i || l.z - levels[i - 1].z > .01);
-  const floors = levels.map((l, i) => ({ name: l.name, z: l.z, top: i + 1 < levels.length ? levels[i + 1].z : Infinity, shapes: [], rooms: [] }));
+  const floors = levels.map((l, i) => ({ name: l.name, z: l.z, height: l.height, top: i + 1 < levels.length ? levels[i + 1].z : Infinity, shapes: [], rooms: [] }));
 
   const names = {};
   for (let n = 0; n < im.length; n++) {
@@ -127,7 +128,7 @@ function treads(P) {                                        // the outline of ev
   return path([...by.values()].flatMap(join));
 }
 function hull(P) {
-  const s = new Map(); for (let i = 0; i < P.length; i += 3) { const p = pt(P[i], P[i + 1]); s.set(p[0].toFixed(3) + p[1].toFixed(3), p); }
+  const s = new Map(); for (let i = 0; i < P.length; i += 3) { const p = pt(P[i], P[i + 1]); s.set(Math.round(p[0] * 1000) * 1e8 + Math.round(p[1] * 1000), p); }
   const l = [...s.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = a => { const o = []; for (const p of a) { while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (p[1] - o[o.length - 2][1]) - (o[o.length - 1][1] - o[o.length - 2][1]) * (p[0] - o[o.length - 2][0]) <= 1e-9) o.pop(); o.push(p); } o.pop(); return o; };
   return [...half(l), ...half(l.slice().reverse())];
 }

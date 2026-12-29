@@ -590,7 +590,7 @@ function makePlan(box, onPick, nameOf) {
     if (!P) { world.innerHTML = lab.innerHTML = levels.innerHTML = ''; nodes = new Map(); labels = [];
       say(p === undefined ? 'Cutting the floor plans from the model.' : !p ? 'No floor plan to show.' : p.tooBig ? 'This model is too large to cut floor plans from on this page.' : p.error ? 'The floor plans could not be cut from this model.' : 'No level of this model cuts through a wall or a room, so there is no floor plan.'); return; }
     say(''); keys = P.floors.map(f => new Set(f.shapes.concat(f.rooms).map(s => s.k)));
-    const ground = P.floors.findIndex(f => f.z >= -.01); floor(ground < 0 ? 0 : ground); levelBar(last); fit(false); if (last) paint(Object.assign({}, last, { frame: true })); }
+    const up = f => (f.height ?? f.z) >= -.01, rooms = P.floors.findIndex(f => up(f) && f.rooms.length), ground = rooms >= 0 ? rooms : P.floors.findIndex(up); floor(ground < 0 ? 0 : ground); levelBar(last); fit(false); if (last) paint(Object.assign({}, last, { frame: true })); }
   function paint(L) { last = L; if (!P) return;
     const shown = new Set(L.shown); let want = fi, zoomTo = null; note.textContent = '';
     if (L.frame) {
