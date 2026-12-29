@@ -9,7 +9,7 @@ import * as History from "./history.js";
 const VP="vp0",q=sql=>VQ.q(sql,{viewportId:VP});
 const layout=Widgets.createLayout(document.body,{reserveTitlebar:true,content:Widgets.SplitLeftRight({sizeSecond:true,min:400,max:640,initial:"440px",resizerId:"r-side",second:{id:"side-pane",adopt:"#sidePane"},
   first:Widgets.SplitTopBottom({sizeSecond:true,id:"strip",min:110,max:520,initial:"286px",resizerId:"r-strip",second:{id:"strip-pane",adopt:"#stripPane"},
-    first:Widgets.SplitLeftRight({sizeSecond:true,min:260,initial:"48%",proportional:true,resizerId:"r-plan",first:{id:"stage",viewport:true,viewportId:VP},second:{id:"plan-pane",adopt:"#plan"}})})})});
+    first:Widgets.SplitLeftRight({sizeSecond:true,id:"plan",min:260,initial:"48%",proportional:true,resizerId:"r-plan",first:{id:"stage",viewport:true,viewportId:VP},second:{id:"plan-pane",adopt:"#plan"}})})})});
 const $=s=>document.querySelector(s);
 
 /* ---------- 3D: the same colours in VIM Flex's own view */
@@ -79,7 +79,7 @@ async function runCheck(){if(!F||!model) return idle();const j=++run;reset();not
     const file=model.split(/[\\/]/).pop(),t0=performance.now(),d=await check({F,O,W,q,path:model,fileName:file,say:t=>{if(j===run) busy(t)}});if(j!==run) return;
     D=d;if(!await showVersions()||j!==run) return;busy('');view.setData(D);verbar();window.__compliance={D,ms:Math.round(performance.now()-t0)};
     // the floor plans are cut from the same file while the results are already on screen
-    window.FloorPlan.build({read:d.links.read,key:'index',only:O?d.floors.map(f=>f.name):null,renamed:O&&d.organized.renamed}).then(p=>p,x=>{console.error(x);return{error:true,floors:[]}}).then(p=>{if(j===run) view.setPlans(plans=p)});
+    window.FloorPlan.build({read:d.links.read,key:'index',only:O?d.floors.map(f=>f.name):null,renamed:O&&d.organized.renamed}).then(p=>p,x=>{console.error(x);return{error:true,floors:[]}}).then(p=>{if(j!==run) return;view.setPlans(plans=p);layout.setCollapsed('plan',!!p.tooBig);if(p.tooBig&&$('#note').hidden) note('This model is too large for floor plans.')});
   }catch(x){if(j!==run) return;reset();busy('');note(x&&x.plain?x.message:'This model could not be checked against the plan.','bad');console.error(x)}}
 Widgets.createWorkflowShell({viewport:layout.viewport,viewportId:VP,controlBar:true,
   onModelLoaded:(vp,path)=>{if(vp&&vp.id===History.ASIDE) return;const other=String(path||'')!==model;if(other) O=W=null;model=String(path||'');note('');idle();void(other?recall():runCheck())},
