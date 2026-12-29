@@ -254,7 +254,7 @@ function mount(host) {
     if (x.s === 'not-automated') return 'A person has to look at this one.';
     const c = x.s === 'fail' ? x.c.filter(c => !c[5]) : x.c; return c.map(line).join('. ') || '';
   }
-  const levelNote = () => host.levelsNote ? `<p class="cv-empty">${D.organized ? 'Organized levels, from the file you opened.' + (D.organized.missing ? ' ' + many(D.organized.missing, 'element') + ' kept the model\'s own level: the model has no level with the name given.' : '') : 'The model\'s own levels. To use organized levels, open the organized levels file.'}</p>` : '';
+  const levelNote = () => host.levelsNote ? `<p class="cv-empty">${typeof host.levelsNote === 'function' && host.levelsNote(D) ? esc(host.levelsNote(D)) : D.organized ? 'Organized levels, from the file you opened.' + (D.organized.missing ? ' ' + many(D.organized.missing, 'element') + ' kept the model\'s own level: the model has no level with the name given.' : '') : 'The model\'s own levels. To use organized levels, open the organized levels file.'}</p>` : '';
   function when(m) {                                                     // [words, late?]
     if (!m.date) return ['', false]; const d = dayNum(m.date) - today, ok = metAll(D.milestones.indexOf(m));
     return d > 0 ? ['in ' + span(d), false] : d === 0 ? ['due today', false] : ok ? ['target met', false] : [span(-d) + ' late', true];

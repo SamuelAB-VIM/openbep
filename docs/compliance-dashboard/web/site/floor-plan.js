@@ -62,7 +62,8 @@ async function build({ read, key, only, renamed, maxBytes }) {
         if (/^rooms$/i.test(c)) { const big = loops.slice().sort((p, q) => Math.abs(area(q)) - Math.abs(area(p)))[0]; f.rooms.push({ k, name: names[k] || '', d: path(loops), m2: Math.abs(loops.reduce((s, l) => s + area(l), 0)), box: boxOf2(big) }); }
         else f.shapes.push({ k, c, kind: 'cut', d: path(loops), box: boxOf2(loops.flat()) });
       } else if (home && !FLAT.test(c)) {                   // not cut, but in this storey: its footprint, dashed when it is over the cut
-        const l = hull(P), bx = boxOf2(l); if (l.length > 2) f.shapes.push({ k, c, kind: lo >= h ? 'over' : 'under', d: path([l]), box: bx, dot: bx[2] < .4 && bx[3] < .4 });
+        const run = /^(walls|wall sweeps|fascias?|gutters?|slab edges)$/i.test(c) ? path(slice(P, mid + 1e-4)) : /^(railings|top rails|handrails)$/i.test(c) ? treads(P) : '', l = hull(P), bx = boxOf2(l);   // long things that may turn: their own outline, not the shape stretched around them
+        if (l.length > 2) f.shapes.push({ k, c, kind: lo >= h ? 'over' : 'under', d: run || path([l]), box: bx, dot: bx[2] < .4 && bx[3] < .4 });
       }
     }
     if (n % 2000 === 1999) await new Promise(r => setTimeout(r));
@@ -91,7 +92,7 @@ async function build({ read, key, only, renamed, maxBytes }) {
 /* ---------- geometry. Everything returned is in metres with y flipped, ready for SVG. */
 const pt = (x, y) => [x * FT, -y * FT];
 const area = l => { let s = 0; for (let i = 0; i < l.length; i++) { const p = l[i], q = l[(i + 1) % l.length]; s += p[0] * q[1] - q[0] * p[1]; } return s / 2; };
-const path = loops => loops.map(l => 'M' + l.map(p => p[0].toFixed(3) + ' ' + p[1].toFixed(3)).join('L') + (l.open ? '' : 'Z')).join('');
+const path = loops => loops.map(l => 'M' + (l.open ? [...l, ...l.slice(1, -1).reverse()] : l).map(p => p[0].toFixed(3) + ' ' + p[1].toFixed(3)).join('L') + 'Z').join('');   // an open line goes back over itself, so nothing is filled
 function boxOf2(l) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const p of l) { a = Math.min(a, p[0]); b = Math.min(b, p[1]); c = Math.max(c, p[0]); d = Math.max(d, p[1]); } return [a, b, c - a, d - b]; }
 const boxOf = P => { const l = []; for (let i = 0; i < P.length; i += 3) l.push(pt(P[i], P[i + 1])); return boxOf2(l); };
 
@@ -102,7 +103,18 @@ function slice(P, h) {                                      // triangles crossin
     for (let j = 0; j < 3; j++) { const a = i + j * 3, b = i + (j + 1) % 3 * 3, u = P[a + 2] - h, v = P[b + 2] - h; if (u < 0 !== v < 0) { const t = u / (u - v); c.push(pt(P[a] + (P[b] - P[a]) * t, P[a + 1] + (P[b + 1] - P[a + 1]) * t)); } }
     if (c.length === 2 && Math.hypot(c[0][0] - c[1][0], c[0][1] - c[1][1]) > 1e-5) segs.push(c);
   }
-  return join(segs);
+  return join(close(segs));
+}
+// Some files leave out the faces where two elements touch, so an outline can miss a side. The loose ends are joined in pairs, nearest first.
+// A gap over a metre is only joined when the whole shape lies along it: across a curve, the line would run through the room.
+function close(segs) {
+  const met = new Set(), ends = []; for (const s of segs) for (const p of s) { const k = Math.round(p[0] * 2000) + ',' + Math.round(p[1] * 2000); if (!met.delete(k)) met.add(k); }
+  if (!met.size || segs.length > 3000) return segs;
+  for (const s of segs) for (const p of s) { const e = ends.find(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1]) < 1e-3); if (e) { e.n++; p[0] = e.p[0]; p[1] = e.p[1]; } else ends.push({ p, n: 1 }); }
+  const loose = ends.filter(e => e.n & 1); if (!loose.length || loose.length > 400) return segs;
+  const pairs = []; loose.forEach((a, i) => { for (let j = i + 1; j < loose.length; j++) pairs.push([Math.hypot(a.p[0] - loose[j].p[0], a.p[1] - loose[j].p[1]), a, loose[j]]); });
+  for (const [d, a, b] of pairs.sort((x, y) => x[0] - y[0])) if (!a.done && !b.done && (d < 1 || ends.every(e => Math.abs((e.p[0] - a.p[0]) * (b.p[1] - a.p[1]) - (e.p[1] - a.p[1]) * (b.p[0] - a.p[0])) < d))) { a.done = b.done = true; segs.push([a.p.slice(), b.p.slice()]); }
+  return segs;
 }
 function join(segs) {
   const q = p => Math.round(p[0] * 2000) + ',' + Math.round(p[1] * 2000), at = new Map(), used = new Uint8Array(segs.length), out = [];
