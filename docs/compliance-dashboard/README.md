@@ -47,13 +47,17 @@ node build.cjs site/model.vim <requirement file.json> <openbep folder> <openbuil
 
 ### Several versions of the same model
 
-Export the model again from time to time and keep each `.vim`. Run `build.cjs` on each file with the same requirement file and firms file, each into its own `OUT` folder (`EXPORTED=2026-10-30T16:00:00Z` gives the export date when the file's own date is not it). Then, from the `web` folder:
+Export the model again from time to time and keep each `.vim`.
+
+In VIM Flex, open the latest file in a project and press **Add an earlier version**. The page checks that file out of sight and keeps its results in the project, with the plan. If you open another plan later, it offers to check the earlier files again.
+
+For the web page, run `build.cjs` on each file with the same requirement file and firms file, each into its own `OUT` folder (`EXPORTED=2026-10-30T16:00:00Z` gives the export date when the file's own date is not it). Then, from the `web` folder:
 
 ```
 node history.cjs <latest data.json> <earlier data.json> [more earlier ones ...]
 ```
 
-The page then shows a chart of the values filled over time. A step or the play button takes the 3D view, the floor plan, the milestones and the lists to that version, and the **Versions** list says what was filled, what was emptied and by which firm. The 3D view keeps the latest file's shapes and leaves out what an earlier version did not have yet.
+The page then shows a chart of the values filled over time. A step or the play button takes the 3D view, the floor plan, the milestones and the lists to that version, and the **Versions** list says what was filled, what was emptied and by which firm. The **Building code** tab does the same for its checks: how many failed in each version, what started to fail or was put right since the version before, and since when each failed check has been failing. The 3D view keeps the latest file's shapes and leaves out what an earlier version did not have yet.
 
 `example-plan.openbep.json` is the sample house's plan. Open it in the Builder and save its requirement file on the last step.
 
@@ -87,8 +91,9 @@ With it, every score splits by firm, and the project is on target only when all 
 
 ## Known limits
 
-- One model at a time. Several versions of it work on the web page, not in VIM Flex yet.
-- For an earlier version, the building code tab keeps the counts, not the list of checks. An element deleted since then still counts in its version, but the 3D view and the floor plan, which come from the latest file, cannot show it.
+- One model at a time, in as many versions as you keep.
+- An element deleted since then still counts in its version, but the 3D view and the floor plan, which come from the latest file, cannot show it.
+- Adding an earlier version in VIM Flex is tested against a stand-in for VIM Flex only (December 2026).
 - The building code check runs on models of up to 20,000 elements. Part 9 is for houses and small buildings.
 - Rules that no single Revit parameter can answer are listed as "Asked for, not counted". They do not lower the score.
 - The building code reader knows Revit's English parameter names only.

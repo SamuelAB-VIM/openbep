@@ -22,6 +22,7 @@ export async function check({ F, O, W, q, path, fileName, say }) {
 
   // the model's own levels, or the organized ones when the person opened that file
   const docOf = (e) => (T.bimDocument[e.bimDocumentIndex] || {}).title || "";
+  const exported = await exportedOn(links.read);
   const levels = T.level.filter((l) => T.element[l.elementIndex]).map((l) => ({ index: l.index, element: l.elementIndex, name: T.element[l.elementIndex].name || "", z: l.elevation, doc: docOf(T.element[l.elementIndex]) }));
   const org = window.OrganizedLevels.apply(O, levels, T.element.map((e) => ({ index: e.index, id: val(e.revitId), doc: docOf(e), level: e.levelIndex })));
   for (const [e, name] of org.names) T.element[e].name = name;
@@ -29,7 +30,7 @@ export async function check({ F, O, W, q, path, fileName, say }) {
   for (const e of T.element) if (org.levelOf.has(e.index)) e.levelIndex = org.levelOf.get(e.index);
 
   say("Reading parameters"); await pause();
-  const snaps = await window.OpenbepVim.vimSnapshots(doc, F, { role: (t) => t || "model", file: fileName, exported: new Date().toISOString() });
+  const snaps = await window.OpenbepVim.vimSnapshots(doc, F, { role: (t) => t || "model", file: fileName, exported: exported || new Date().toISOString() });
   if (!snaps.length) throw plain("This model has none of the element categories the plan names.");
   const roles = snaps.map((s) => ({ code: s.document.role, document: s.document.title }));
 
@@ -65,8 +66,17 @@ export async function check({ F, O, W, q, path, fileName, say }) {
   const names = {}, cats = {}, rev = {};
   const inCode = new Set((code.results || []).flatMap((r) => r.ids || [])); // a stair's runs may have no shape of their own
   for (const e of T.element) if (drawn.has(e.index) || els.has(e.index) || inCode.has(e.index)) { rev[e.index] = val(e.revitId); if (!els.has(e.index)) { names[e.index] = e.name || ""; cats[e.index] = (T.category[e.categoryIndex] || {}).name || ""; } }
-  return { tables: T, links, plan: F.plan.name, ...(W ? { firms: W.firms } : {}), organized: O ? { missing: org.missing, renamed: Object.fromEntries(org.names) } : null, floors, notChecked: Object.values(nc).filter((o) => Object.keys(o.n).length), reqs, strings, names, cats, rev, milestones, sets, code, linked: snaps.length,
+  // who an element is, whatever its index: another export of the same model numbers its elements again
+  const who = {}, known = new Set([...Object.keys(rev).map(Number), ...milestones.flatMap((m) => m.rules.flatMap((r) => r.ids)), ...Object.entries(code.parts || {}).flatMap(([k, p]) => (/^vim-\d+$/.test(k) ? [Number(k.slice(4)), ...p.ids] : p.ids))]);
+  for (const i of known) if (T.element[i]) who[i] = [docOf(T.element[i]), val(T.element[i].revitId), T.element[i].uniqueId || ""];
+  return { file: fileName, exported, who, tables: T, links, plan: F.plan.name, ...(W ? { firms: W.firms } : {}), organized: O ? { missing: org.missing, renamed: Object.fromEntries(org.names) } : null, floors, notChecked: Object.values(nc).filter((o) => Object.keys(o.n).length), reqs, strings, names, cats, rev, milestones, sets, code, linked: snaps.length,
     elements: [...els.values()].map((e) => [e.id, S(e.category), S(e.family), S(e.type), S(e.level), ...(W ? [window.OpenbepFirms.firmOf(W, e)] : [])]) };
+}
+/** When the .vim was written, from its own header; null when it does not say. */
+async function exportedOn(read) {
+  const at = (await window.FloorPlan.dir(read, 0)).header; if (!at) return null;
+  const t = (new TextDecoder().decode((await read([at]))[0]).match(/^created=(.+)$/m) || [])[1], us = t && t.match(/^(\d+)\/(\d+)\/(\d{4}) (\d+):(\d+):(\d+)/);
+  const d = us ? Date.UTC(us[3], us[1] - 1, us[2], us[4], us[5], us[6]) : Date.parse(t); return isNaN(d) ? null : new Date(d).toISOString();
 }
 const val = (v) => (typeof v === "bigint" ? Number(v) : v);
 

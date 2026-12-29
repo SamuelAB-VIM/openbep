@@ -13,21 +13,28 @@ assert.match(Firms.problem({ ...W, models: [{ category: 'Walls', firm: 'NOBODY' 
 const code = e => (W.firms[Firms.firmOf(W, e)] || {}).code;
 assert.deepStrictEqual([code({ category: 'Walls', type: 'FW1 - 250' }), code({ category: 'Walls', type: 'P1' }), code({ category: 'Ducts' }), code({ category: 'Toposolid' })], ['STRUCT', 'ARCH', 'MECH', undefined]);
 
-const DS = `export function createButton(host, o) { const b = document.createElement('button'); b.className = 'ds-btn'; b.textContent = o.label; b.onclick = o.onClick; host.append(b); return { setDisabled: v => { b.disabled = v; }, setLabel: t => { b.textContent = t; } }; }`;
+const DS = `export function createButton(host, o) { const b = document.createElement('button'); b.className = 'ds-btn'; b.textContent = o.label; b.onclick = o.onClick; host.append(b); return { el: b, setVisible: v => { b.hidden = !v; }, setDisabled: v => { b.disabled = v; }, setLabel: t => { b.textContent = t; } }; }`;
 const WIDGETS = `export const SplitLeftRight = o => o, SplitTopBottom = o => o;
 export function createLayout(body, o) { const v = document.createElement('div'); body.append(v); body.style.cssText = 'margin:0;height:900px;display:grid;grid-template:614px 286px/700px 440px';
-  document.querySelector('#sidePane').style.gridArea = '1/2/3/3'; document.querySelector('#plan').style.gridArea = '1/1'; document.querySelector('#stripPane').style.gridArea = '2/1'; return { viewport: v }; }
+  document.querySelector('#sidePane').style.gridArea = '1/2/3/3'; document.querySelector('#plan').style.gridArea = '1/1'; document.querySelector('#stripPane').style.gridArea = '2/1'; return { viewport: v, userResized: () => false, setSize: (id, n) => { window.__strip = [id, n]; } }; }
 export function createWorkflowShell(o) { window.__shell = o; setTimeout(() => o.onModelLoaded({ id: 'vp0' }, 'C:\\\\m\\\\model.vim'), 0); return {}; }`;
 const CHECK = `export const readRequirementFile = t => ({ F: JSON.parse(t) });
-export async function check({ F, W, say }) { say('Reading the model'); const D = await (await fetch('/ex/data.json')).json(), b = await (await fetch('/ex/model.vim')).arrayBuffer(), rev = {};
-  for (const e of D.elements) rev[e[0]] = e[0]; for (const k of Object.keys(D.names)) rev[k] = +k;
+export async function check({ F, W, say, path }) { say('Reading the model'); const k = (/old-(\\d)/.exec(path) || [])[1], all = await (await fetch('/ex/data.json')).json(), b = await (await fetch('/ex/model.vim')).arrayBuffer(), rev = {}, who = {}, up = k ? 5000000 : 0;
+  let D = JSON.parse(JSON.stringify(k ? { ...ComplianceView.versionOf(all, +k), gone: undefined } : all)); delete D.versions; if (/other/.test(path)) D.exported = '2026-01-01T00:00:00.000Z';
+  for (const e of D.elements) rev[e[0]] = e[0]; for (const k of [...Object.keys(D.names), ...Object.values(D.code.parts).flatMap(p => p.ids), ...Object.keys(D.code.parts).filter(k => /\\d$/.test(k)).map(k => k.slice(4)), ...D.milestones.flatMap(m => m.rules.flatMap(r => r.ids))]) rev[k] = +k;
+  for (const k of Object.keys(rev)) who[+k + up] = ['House', +k, (/other/.test(path) ? 'other' : 'uid') + k];
+  if (up) { const keys = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [+k + up, v])), part = k => /\\d$/.test(k) ? 'vim-' + (+k.slice(4) + up) : k;   // another export numbers the elements again
+    D = { ...D, elements: D.elements.map(e => [e[0] + up, ...e.slice(1)]), sets: D.sets.map(keys), names: keys(D.names), cats: keys(D.cats) }; for (const m of D.milestones) for (const r of m.rules) r.ids = r.ids.map(i => i + up);
+    for (const x of D.code.results) { x.e = part(x.e); if (x.ids) x.ids = x.ids.map(i => i + up); } D.code.parts = Object.fromEntries(Object.entries(D.code.parts).map(([k, p]) => [part(k), { ...p, ids: p.ids.map(i => i + up) }])); }
   if (!W) { delete D.firms; D.elements = D.elements.map(e => e.slice(0, 5)); }
-  return { ...D, rev, floors: D.floors.map(name => ({ name })), code: { ...D.code, place: D.code.name }, links: { read: FloorPlan.reader(b) } }; }`;
-const FLEX = `(() => { const log = window.__log = { colors: [], sel: [], vis: [], frames: 0 }, on = {}; window.__on = on;
-  window.VimFlex = { version: 44, vimFiles: { list: async () => [{}] }, app: { pickFile: async () => window.__path },
+  return { ...D, file: path.split(/[\\\\/]/).pop(), who, rev: up ? Object.fromEntries(Object.keys(rev).map(k => [+k + up, +k])) : rev, floors: D.floors.map(name => ({ name })), code: { ...D.code, place: D.code.name }, links: { read: FloorPlan.reader(b) } }; }`;
+const FLEX = `(() => { const log = window.__log = { hidden: [], views: [], colors: [], sel: [], vis: [], frames: 0 }, on = {}; window.__on = on;
+  const kept = window.__kept = new Map();
+  window.VimFlex = { version: 44, project: { status: async () => ({ hasProject: true }), data: { set: async (k, v) => { kept.set(k, JSON.parse(JSON.stringify(v))); }, get: async k => kept.get(k), delete: async k => { kept.delete(k); }, getMany: async p => Object.fromEntries([...kept].filter(([k]) => k.startsWith(p))) } },
+    createViewport: async (host, o) => ({ id: o.id, loadModel: async p => { log.views.push(p); }, destroy: async () => { log.views.push('closed'); } }), vimFiles: { list: async () => [{}] }, app: { pickFile: async () => window.__path },
     data: { query: async sql => { const t = JSON.stringify(/firms/.test(sql) ? window.__firms : { plan: { name: 'Harbour Street' }, format: 'openbep-requirements' }); return { rowCount: 1, column: () => ({ get: () => t }) }; } },
     scene: { colors: { set: async g => { log.colors.push(g); }, clear: async () => {} }, selection: { setElements: async o => { log.sel.push(o.elements); }, clear: async () => { log.sel.push(null); }, onPick: f => { on.pick = f; }, onPickMiss: f => { on.miss = f; } },
-      visibility: { showAll: async () => { log.vis.push('all'); }, set: async o => { log.vis.push(o.isolated.length); } }, camera: { frame: async () => { log.frames++; }, frameElements: async () => { log.frames++; } } } };
+      visibility: { showAll: async () => { log.vis.push('all'); }, set: async o => { if ('hidden' in o) log.hidden.push(o.hidden && o.hidden.length); else log.vis.push(o.isolated.length); } }, camera: { frame: async () => { log.frames++; }, frameElements: async () => { log.frames++; } } } };
   const cut = setInterval(() => { if (!window.FloorPlan) return; clearInterval(cut); const b = FloorPlan.build; FloorPlan.build = o => { window.__key = o.key; return b({ ...o, key: 'id' }); }; }, 1); })();`;
 
 // Level heights in another unit than feet, as some IFC converters write them, still give every floor.
@@ -51,19 +58,19 @@ async function levelUnits() {
     s.writeHead(200, { 'content-type': /\.js$/.test(f) ? 'text/javascript' : /\.css$/.test(f) ? 'text/css' : 'application/octet-stream' }); s.end(fs.readFileSync(f)); }).listen(0);
   const b = await chromium.launch();
   try {
-    const p = await b.newPage({ viewport: { width: 1140, height: 900 } }), errs = []; p.setDefaultTimeout(15000); await p.clock.setFixedTime('2026-12-27T12:00:00'); p.on('pageerror', e => errs.push(e.message));
+    const p = await b.newPage({ viewport: { width: 1140, height: 900 } }), errs = []; p.setDefaultTimeout(8000); await p.clock.setFixedTime('2026-12-27T12:00:00'); p.on('pageerror', e => errs.push(e.message));
     await p.addInitScript(w => { window.__firms = w; window.__path = 'C:/m/requirements.json'; }, W);
     await p.goto(`http://127.0.0.1:${srv.address().port}/`);
     const text = async s => (await p.textContent(s)).replace(/\s+/g, ' '), log = () => p.evaluate(() => window.__log);
-    await p.waitForSelector('.ds-btn:not([disabled])'); assert.match(await text('#start'), /Requirement file \(JSON\)/);
-    await p.click('.ds-btn'); await p.waitForSelector('#panel h2'); await p.waitForSelector('#plan .cv-room', { state: 'attached' });
+    await p.waitForSelector('#openHost .ds-btn:not([disabled])'); assert.match(await text('#start'), /Requirement file \(JSON\)/);
+    await p.click('#openHost .ds-btn'); await p.waitForSelector('#panel h2'); await p.waitForSelector('#plan .cv-room', { state: 'attached' });
     assert.strictEqual(await p.evaluate(() => window.__key), 'index', 'in VIM Flex an element is its index');
     assert.match(await text('#tabs'), /BIM Execution Plan[\d.]+ %/); assert.ok(!await p.$('#milestones [data-kind="firm"]'), 'no firm rows without a firms file');
     let L = await log(); const met = L.colors.at(-1).find(g => g.color[3] < 255);
     assert.ok(met && met.elements.length > 200 && L.colors.at(-1).some(g => g.color.join() === '199,102,174,255'), 'what meets the target is see-through; what is late and the steps short of the target are not'); assert.strictEqual(L.vis.at(-1), 'all');
     assert.ok(L.frames > 0, 'the building is framed when the results open');
     // the firms file adds who
-    await p.evaluate(() => { window.__path = 'C:/m/firms.json'; }); await p.click('.ds-btn'); await p.waitForSelector('#milestones [data-kind="firm"]');
+    await p.evaluate(() => { window.__path = 'C:/m/firms.json'; }); await p.click('#openHost .ds-btn'); await p.waitForSelector('#milestones [data-kind="firm"]');
     assert.match(await text('#panel'), /Every firm is late/);
     await p.click('#milestones [data-pick="MECH"][data-ms="1"]'); await p.waitForTimeout(550); L = await log(); assert.strictEqual(L.vis.at(-1), 355, 'the firm\'s elements are isolated'); assert.ok(L.frames > 0);
     // a click in 3D opens the element, a click beside it goes back; neither moves the camera, hides anything or changes a colour
@@ -75,6 +82,23 @@ async function levelUnits() {
     await p.click('#tabs [data-mode="bep"]'); await p.click('#milestones [data-pick="MECH"][data-ms="1"]');
     await p.click('#clear'); await p.waitForTimeout(550); L = await log(); assert.strictEqual(L.vis.at(-1), 'all');
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+    // Earlier versions: a file is checked out of sight, kept in the project, and found again when the model is opened again.
+    assert.match(await text('#verbar'), /Add an earlier version/); assert.ok(await p.$eval('#history', e => e.hidden), 'one version, so no chart');
+    const V = JSON.parse(fs.readFileSync(path.join(ex, 'data.json'), 'utf8')).versions, add = async f => { await p.evaluate(f => { window.__path = f; }, f); await p.click('#verHost .ds-btn >> nth=0'); await p.waitForSelector('#verHost .ds-btn:not([disabled]) >> nth=0'); };
+    await add('C:/m/model.vim'); assert.match(await text('#verText'), /This is the model that is open/); await add('C:/m/other old-3.vim'); assert.match(await text('#verText'), /no element in common/); assert.strictEqual(await p.evaluate(() => window.__kept.size), 1, 'nothing kept of a refused file');
+    await add('C:/m/old-3.vim'); await add('C:/m/old-0.vim'); await p.waitForSelector('#plan .cv-room', { state: 'attached' }); L = await log(); assert.deepStrictEqual(L.views.slice(-2), ['C:/m/old-0.vim', 'closed'], 'the view out of sight is closed again');
+    assert.strictEqual(await p.$$eval('#history [data-v]', l => l.length), 3); assert.strictEqual(await text('#verText'), ''); assert.deepStrictEqual(await p.evaluate(() => window.__strip), ['strip', 460], 'room for the chart');
+    const step = async i => { await p.click(`#history [data-v="${i}"]`); await p.waitForTimeout(550); };
+    await step(1); const [got, asked] = V[3].counts[1]; assert.ok((await text('#tabs')).includes((100 * got / asked).toFixed(1)) && (await text('#tabs')).includes(V[3].code.fail + ' failed'), 'the earlier version shows its own results');
+    L = await log(); assert.strictEqual(L.hidden.at(-1), V[3].gone.length, 'what it did not have yet is hidden in 3D'); assert.ok(L.colors.at(-1).every(g => g.elements.every(i => i >= 0 && i < 5000000)), 'colours go to elements of the open file');
+    if (process.env.SHOT_OLD) await p.screenshot({ path: process.env.SHOT_OLD });
+    await step(2); L = await log(); assert.strictEqual(L.hidden.at(-1), null, 'the latest version shows everything again');
+    await p.evaluate(() => { window.__shell.onModelLoaded({ id: 'compliance-aside' }, 'C:/m/old-0.vim'); }); assert.ok(!await p.$eval('#side', e => e.hidden), 'the model out of sight is not taken for the open one');
+    await p.evaluate(() => { window.__shell.onModelEmpty(); window.__shell.onModelLoaded({ id: 'vp0' }, 'C:/m/model.vim'); }); await p.waitForSelector('#history [data-v="2"]'); assert.strictEqual(await p.$$eval('#history [data-v]', l => l.length), 3, 'kept in the project');
+    // another plan or firms file: the kept results no longer count, so they are left out until they are checked again
+    await p.evaluate(() => { window.__firms = { ...window.__firms, project: 'changed' }; window.__path = 'C:/m/firms.json'; }); await p.click('#openHost .ds-btn'); await p.waitForFunction(() => /checked against another plan/.test(document.querySelector('#verText').textContent));
+    assert.match(await text('#verText'), /^2 earlier versions were/); assert.ok(await p.$eval('#history', e => e.hidden)); await p.click('#verHost .ds-btn >> nth=1'); await p.waitForSelector('#history [data-v="2"]'); assert.strictEqual(await p.evaluate(() => window.__kept.size), 3);
+    await step(0); await p.click('#verHost .ds-btn >> nth=2'); await p.waitForFunction(() => document.querySelectorAll('#history [data-v]').length === 2); assert.strictEqual(await p.evaluate(() => window.__kept.size), 2, 'removed from the project');
     await p.evaluate(() => window.__shell.onModelEmpty()); assert.match(await text('#start'), /Open a model first/); assert.strictEqual(await text('#milestones'), '');
     assert.deepStrictEqual(errs, []); console.log('compliance workflow page in a stand-in VIM Flex: OK');
   } finally { await b.close(); srv.close(); }

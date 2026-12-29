@@ -57,6 +57,7 @@
 'use strict';
 const STATES = ['late', 'met', 'near', 'mid', 'far', 'none', 'fail', 'info', 'pass', 'hand'];
 const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fmt = n => Number(n).toLocaleString('en-CA');
 // Long Revit parameter names may break after an underscore or before a capital, never in the middle of a word.
 const brk = x => esc(x).replace(/_/g, '_<wbr>').replace(/([a-z])([A-Z])/g, '$1<wbr>$2');
@@ -93,7 +94,7 @@ function mount(host) {
   const U = { tabs: els.tabs || q('#tabs'), panel: els.panel || q('#panel'), strip: els.strip || q('#milestones'), plan: els.plan || q('#plan'), legend: els.legend || q('#legend'), scope: els.scope || q('#scope'), hist: els.history || q('#history') };
   let D = null, late = [], E = new Map(), byId = new Map(), mode = host.start && host.start.mode === 'code' ? 'code' : 'bep', ms = 0, by = 'next', status = 'missing-info';
   let pick = null, open = null, el = null, factOpen = '', limit = 20, frameKey = '', today = 0, copies = new Map(), focusNext = '', types = new Set();
-  let base = null, vi = 0, now = 0, inPlace = false, series = null, playing = 0, diffs = [];      // base: what setData gave; D: the version on screen
+  let base = null, vi = 0, now = 0, inPlace = false, series = null, playing = 0, diffs = [], codeAt = [], changed = '';      // base: what setData gave; D: the version on screen
   const plan = makePlan(U.plan, id => api.select(id), k => nameOf(k));
 
   /* ---------- data */
@@ -171,38 +172,61 @@ function mount(host) {
 
   /* ---------- versions of the model */
   const versions = () => base && base.versions && base.versions.length > 1 ? base.versions : null, isOld = () => !!versions() && vi < versions().length - 1;
-  function use(i) { vi = i; D = versionOf(base, i); E = new Map(D.elements.map(e => [e[0], e])); score = null; late = []; today = isOld() ? dayNum(base.versions[i].exported) : now; }
+  function use(i) { vi = i; D = versionOf(base, i); E = new Map(D.elements.map(e => [e[0], e])); score = null; late = []; today = isOld() ? dayNum(base.versions[i].exported) : now; indexCode(); }
   // What the chart draws: per version and milestone, the share filled, the late values, and each firm's part.
   function history_() { if (series || !versions()) return series; const at = vi;
     series = versions().map((v, i) => { use(i); return D.milestones.map((m, j) => ({ met: m.met, req: m.required, late: lateAt(j).n, firm: firms() ? scores()[j] : {}, firmLate: lateAt(j).firm })); }); use(at); return series; }
-  function toVersion(i) { if (i === vi) return; use(i); if (pick && pick.diff) pick = null; if (el != null && !E.has(el)) el = null; draw(); }
+  // Building code over time. checksAt(i): check -> its result in version i, or null when that version only kept its totals.
+  const checkKey = x => x.r + '|' + x.e;
+  const checksAt = i => { if (codeAt[i] === undefined) { const v = versions()[i], c = i === vi ? D : versionOf(base, i); codeAt[i] = c.codeCount || !c.code.results || v.counts && !v.checks ? null : new Map(c.code.results.map(x => [checkKey(x), x])); } return codeAt[i]; };
+  const failsAt = i => { const v = versions()[i], c = v.counts ? v.code : base.code.results && checksAt(i) ? { fail: [...checksAt(i).values()].filter(x => x.s === 'fail').length } : null; return c ? c.fail || 0 : null; };
+  // How long a check has been failing, in words.
+  function since(x) { if (!versions() || !vi || x.s !== 'fail') return ''; let i = vi; const k = checkKey(x), was = j => (checksAt(j) || new Map()).get(k);
+    while (i > 0 && was(i - 1) && was(i - 1).s === 'fail') i--;
+    if (!checksAt(Math.max(0, i - 1))) return ''; const b = i ? was(i - 1) : null, d = j => sd(versions()[j].exported);
+    return i === 0 ? `Failing since the first version, ${d(0)}.` : (i === vi ? 'New in this version. ' : `Failing since ${d(i)}. `) + `${i === vi ? 'On' : 'Before that, on'} ${d(i - 1)}, ${!b ? 'there was nothing to check' : b.s === 'pass' ? 'it passed' : 'it needed information'}.`; }
+  // The Building code tab, against the version before: what started to fail, and what became of the checks that failed.
+  function codeChanges() { if (!versions() || !vi || !checksAt(vi) || !checksAt(vi - 1)) return ''; const A = checksAt(vi - 1), B = checksAt(vi), old = versionOf(base, vi - 1).code.parts;
+    const G = [['broke', 'cross', 'fail', 'New failures', []], ['fixed', 'check', 'pass', 'Failed before, passed now', []], ['open', 'diamond', 'info', 'Failed before, need information now', []], ['gone', 'dash', 'none', 'Failed before, no longer in the model', []], ['known', 'check', 'pass', 'Needed information before, passed now', []]], at = Object.fromEntries(G.map(g => [g[0], g[4]]));
+    for (const [k, x] of B) { const a = A.get(k); if (x.s === 'fail' && !(a && a.s === 'fail')) at.broke.push(x); else if (a && a.s === 'fail' && x.s !== 'fail') (x.s === 'pass' ? at.fixed : at.open).push(x); else if (a && a.s === 'missing-info' && x.s === 'pass') at.known.push(x); }
+    for (const [k, a] of A) if (a.s === 'fail' && !B.has(k)) at.gone.push(a);
+    const L = G.filter(g => g[4].length), day_ = sd(versions()[vi - 1].exported); if (!L.length) return `<h3>Since ${day_}</h3><p class="cv-empty">No check started or stopped failing.</p>`;
+    return `<h3>Since ${day_}</h3>` + L.map(([id, sh, tn, t, l]) => { const on = changed === id, ids = new Set(l.flatMap(x => { const p = D.code.parts[x.e] || old[x.e]; return !p || p.kind === 'storey' || p.kind === 'home' ? [] : x.ids || p.ids; }).filter(i => i >= 0 && !(D.gone && D.gone.has(i)))), k = diffs.push({ name: t, ids, tone: tn, id }) - 1;
+      return `<button type="button" class="cv-row" data-cdiff="${k}" aria-expanded="${on}">${mark(sh, tn)}<span class="cv-t">${t}</span><span class="cv-v">${fmt(l.length)}</span></button>` + (on ? `<div class="cv-rule">${l.slice(0, limit).map(x => `<div class="cv-part">${esc(D.code.rules[x.r].title)}<small>${esc(partName(x.e, D.code.parts[x.e] || old[x.e]))}</small></div>`).join('')}${more(l.length)}</div>` : ''); }).join(''); }
+  const partName = (e, p) => !p || p.kind === 'home' ? 'Whole building' : p.kind === 'storey' ? (/^level\b/i.test(p.label) ? '' : 'Level ') + p.label : [p.label, idText(+e.slice(4))].filter(Boolean).join(', ');
+  // Where the pace of the last four weeks leads by the milestone on screen; code: one firm. Nothing to say once it is met, late or without enough history.
+  function pace(code) { const V = versions(), H = history_(), m = M(), of = i => share(code ? H[i][ms].firm[code] : [H[i][ms].met, H[i][ms].req]); if (!V || !m.date || of(vi) == null || of(vi) >= m.target) return '';
+    const at = i => dayNum(V[i].exported), due = dayNum(m.date) - at(vi); let j = vi; while (j > 0 && at(vi) - at(j - 1) <= 28) j--; const span_ = at(vi) - at(j); if (due <= 0 || span_ < 7 || of(j) == null) return '';
+    const then = Math.max(0, Math.min(100, of(vi) + (of(vi) - of(j)) / span_ * due));
+    return `<p class="cv-lead">At the pace of the last four weeks, ${then - of(vi) < .5 ? 'the share does not move before the milestone' : then >= m.target ? `it reaches ${m.target}&nbsp;% before the milestone` : `it reaches ${pct(then, 100)}&nbsp;% by the milestone, not ${m.target}&nbsp;%`}.</p>`; }
+  function toVersion(i) { if (i === vi) return; use(i); if (pick && (pick.diff || pick.part)) pick = null; changed = ''; if (el != null && !E.has(el) && !byId.has(el)) el = null; const n = tallyCode(); if (!n[status]) { status = RANK.find(k => n[k]) || status; open = null; } draw(); }
   function stop() { clearInterval(playing); playing = 0; }
   function play() { if (playing) { stop(); return hist(); } if (!isOld()) toVersion(0); playing = setInterval(() => { if (!isOld()) { stop(); return hist(); } toVersion(vi + 1); if (!isOld()) { stop(); hist(); } }, 1100); hist(); }
   const sd = d => new Date(String(d).slice(0, 10) + 'T12:00').toLocaleDateString('en-CA', { day: 'numeric', month: 'short' });
   const share = c => c && c[1] ? 100 * c[0] / c[1] : null, signed = x => (x > 0 ? '+' : x < 0 ? '\u2212' : '') + Math.abs(x).toFixed(1);
   function hist() { const box = U.hist; if (!box) return; const V = versions(); box.hidden = !V; if (!V) { box.innerHTML = ''; return; }
-    const H = history_(), n = V.length, m = M(), firm = pick && (pick.kind === 'firm' ? pick.key : pick.firm) || '', of = (i, f) => f ? share(H[i][ms].firm[f]) : share([H[i][ms].met, H[i][ms].req]);
+    const H = history_(), n = V.length, m = M(), inCode = mode === 'code' && V.some((v, i) => failsAt(i) != null), firm = !inCode && pick && (pick.kind === 'firm' ? pick.key : pick.firm) || '', of = (i, f) => inCode ? failsAt(i) : f ? share(H[i][ms].firm[f]) : share([H[i][ms].met, H[i][ms].req]);
     const cur = of(vi, firm), was = vi ? of(vi - 1, firm) : null, d = cur != null && was != null ? cur - was : null, L = H[vi][ms];
     if (!box.firstChild) box.innerHTML = '<div class="cv-hread"></div><div class="cv-hplot"></div>';
     const ico = p => `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${p}"/></svg>`;
     box.firstChild.innerHTML = `<div class="cv-hbtn" role="group" aria-label="Step through the versions"><button type="button" data-play aria-label="${playing ? 'Stop' : 'Play all versions'}" title="${playing ? 'Stop' : 'Play all versions'}">${ico(playing ? 'M2 2h8v8H2z' : 'M3 1l8 5-8 5z')}</button><button type="button" data-step="-1" aria-label="Earlier version" title="Earlier version"${vi ? '' : ' disabled'}>${ico('M8.5 1.5L4 6l4.5 4.5L7 12 1 6l6-6z')}</button><button type="button" data-step="1" aria-label="Later version" title="Later version"${isOld() ? '' : ' disabled'}>${ico('M3.5 1.5L8 6l-4.5 4.5L5 12l6-6-6-6z')}</button></div>
       <p class="cv-hv"><b>${isOld() ? 'Version ' + (vi + 1) + ' of ' + n : 'Latest of ' + n + ' versions'}</b><span>${day(V[vi].exported.slice(0, 10))}</span></p>
-      <p class="cv-hs">${cur == null ? (firm ? esc(firm) + ' has nothing in this version' : 'Nothing required') : `<b>${pct(...(firm ? L.firm[firm] : [L.met, L.req]))}&nbsp;%</b> filled${firm ? ' by ' + esc(firm) : ''}${d == null ? '' : `, ${Math.abs(d) < .05 ? 'no change' : signed(d)} since ${sd(V[vi - 1].exported)}`}`}</p>`;
-    const P_ = box.lastChild, W = Math.max(P_.clientWidth || 600, 280), F = firms() ? firms().map(f => f.code) : [], right = 62, left = 26, top = 14, h = 66, low = top + h;
+      <p class="cv-hs">${inCode ? cur == null ? 'The code check was not run' : `<b>${fmt(cur)}</b> failed${d == null ? '' : d ? `, ${fmt(Math.abs(d))} ${d < 0 ? 'fewer' : 'more'} than on ${sd(V[vi - 1].exported)}` : `, as on ${sd(V[vi - 1].exported)}`}` : cur == null ? (firm ? esc(firm) + ' has nothing in this version' : 'Nothing required') : `<b>${pct(...(firm ? L.firm[firm] : [L.met, L.req]))}&nbsp;%</b> filled${firm ? ' by ' + esc(firm) : ''}${d == null ? '' : `, ${Math.abs(d) < .05 ? 'no change' : signed(d)} since ${sd(V[vi - 1].exported)}`}`}</p>`;
+    const P_ = box.lastChild, W = Math.max(P_.clientWidth || 600, 280), F = firms() && !inCode ? firms().map(f => f.code) : [], goal = inCode ? 0 : m.target, right = 62, left = 26, top = 14, h = 66, low = top + h;
     const x0 = dayNum(V[0].exported), x1 = dayNum(V[n - 1].exported), X = t => left + (t - x0) / Math.max(1, x1 - x0) * (W - left - right), xs = V.map(v => X(dayNum(v.exported)));
-    const all = V.flatMap((v, i) => ['', ...F].map(f => of(i, f))).filter(x => x != null), max = Math.min(100, Math.ceil((Math.max(m.target || 0, ...all) + 4) / 10) * 10), Y = p => low - p / max * h;
+    const all = V.flatMap((v, i) => ['', ...F].map(f => of(i, f))).filter(x => x != null), top_ = Math.max(1, ...all), max = inCode ? top_ * 1.08 : Math.min(100, Math.ceil((Math.max(m.target || 0, ...all) + 4) / 10) * 10), Y = p => low - p / max * h;
     const path = f => { let o = '', pen = false; V.forEach((v, i) => { const p = of(i, f); if (p == null) { pen = false; return; } o += (pen ? 'L' : 'M') + xs[i].toFixed(1) + ' ' + Y(p).toFixed(1); pen = true; }); return o; };
     // names at the right end, pushed apart so that none covers another
     const ends = ['', ...F].map(f => ({ f, p: of(n - 1, f) })).filter(e => e.p != null).map(e => ({ ...e, y: Y(e.p) })).sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 13); const over = ends.length ? ends[ends.length - 1].y - (low + 6) : 0; if (over > 0) for (let i = ends.length - 1, y = low + 6; i >= 0; i--, y -= 13) ends[i].y = Math.min(ends[i].y, y);
     const due = D.milestones.filter(k => k.date && dayNum(k.date) > x0 && dayNum(k.date) <= x1), gap = Math.max(1, Math.ceil(44 / ((W - left - right) / Math.max(1, n - 1))));
-    P_.innerHTML = `<svg width="${W}" height="${low + 6}" aria-hidden="true"><path class="cv-hg" d="M${left} ${low}H${W - right}"/>${m.target ? `<path class="cv-ht" d="M${left} ${Y(m.target).toFixed(1)}H${W - right}"/>` : ''}
+    P_.innerHTML = `<svg width="${W}" height="${low + 6}" aria-hidden="true"><path class="cv-hg" d="M${left} ${low}H${W - right}"/>${goal ? `<path class="cv-ht" d="M${left} ${Y(goal).toFixed(1)}H${W - right}"/>` : ''}
       ${due.map(k => `<path class="cv-hd" d="M${X(dayNum(k.date)).toFixed(1)} ${top - 8}V${low}"/><text class="cv-hx" text-anchor="end" x="${(X(dayNum(k.date)) - 5).toFixed(1)}" y="${top - 1}">${esc(k.name)} due</text>`).join('')}
       ${['', ...F].filter(f => f !== firm).map(f => `<path class="cv-hf" d="${path(f)}"/>`).join('')}<path class="cv-hc" d="M${xs[vi].toFixed(1)} ${top}V${low}"/><path class="cv-hl1" d="${path(firm)}"/>
       ${V.map((v, i) => { const p = of(i, firm); return p == null ? '' : `<circle class="${i === vi ? 'cv-hon' : 'cv-ho'}" cx="${xs[i].toFixed(1)}" cy="${Y(p).toFixed(1)}" r="${i === vi ? 5.5 : 3}"/>`; }).join('')}
-      ${ends.map(e => `<text class="${e.f === firm ? 'cv-hb' : ''}" x="${W - right + 9}" y="${(e.y + 4).toFixed(1)}">${e.f ? esc(e.f) : 'All'}</text>`).join('')}
-      <text text-anchor="end" x="${left - 5}" y="${low + 3}">0</text>${m.target ? `<text text-anchor="end" x="${left - 5}" y="${(Y(m.target) + 4).toFixed(1)}">${m.target}</text>` : ''}</svg>` +
-      V.map((v, i) => { const a = i ? (xs[i - 1] + xs[i]) / 2 : 0, b = i < n - 1 ? (xs[i] + xs[i + 1]) / 2 : W - right + 6, z = firm ? H[i][ms].firmLate[firm] || 0 : H[i][ms].late, p = of(i, firm);
-        return `<button type="button" data-v="${i}" aria-pressed="${i === vi}" style="left:${a.toFixed(1)}px;width:${(b - a).toFixed(1)}px" aria-label="${day(v.exported.slice(0, 10))}: ${p == null ? 'nothing' : p.toFixed(1) + ' %'} filled${z ? ', ' + fmt(z) + ' late' : ''}" title="${esc(v.file || '')}"><span style="left:${(xs[i] - a).toFixed(1)}px">${i === vi || (n - 1 - i) % gap === 0 && Math.abs(i - vi) >= gap ? sd(v.exported) : ''}${z && (i === vi || gap === 1) ? `<small>${mark('late', 'late')}${fmt(z)}</small>` : ''}</span></button>`; }).join(''); }
+      ${ends.map(e => `<text class="${e.f === firm ? 'cv-hb' : ''}" x="${W - right + 9}" y="${(e.y + 4).toFixed(1)}">${e.f ? esc(e.f) : inCode ? 'Failed' : 'All'}</text>`).join('')}
+      <text text-anchor="end" x="${left - 5}" y="${low + 3}">0</text>${goal || inCode ? `<text text-anchor="end" x="${left - 5}" y="${(Y(goal || top_) + 4).toFixed(1)}">${goal || top_}</text>` : ''}</svg>` +
+      V.map((v, i) => { const a = i ? (xs[i - 1] + xs[i]) / 2 : 0, b = i < n - 1 ? (xs[i] + xs[i + 1]) / 2 : W - right + 6, z = inCode ? 0 : firm ? H[i][ms].firmLate[firm] || 0 : H[i][ms].late, p = of(i, firm);
+        return `<button type="button" data-v="${i}" aria-pressed="${i === vi}" style="left:${a.toFixed(1)}px;width:${(b - a).toFixed(1)}px" aria-label="${day(v.exported.slice(0, 10))}: ${inCode ? (p == null ? 'code check not run' : p + ' failed') : (p == null ? 'nothing' : p.toFixed(1) + ' %') + ' filled'}${z ? ', ' + fmt(z) + ' late' : ''}" title="${esc(v.file || '')}"><span style="left:${(xs[i] - a).toFixed(1)}px">${i === vi || (n - 1 - i) % gap === 0 && Math.abs(i - vi) >= gap ? sd(v.exported) : ''}${z && (i === vi || gap === 1) ? `<small>${mark('late', 'late')}${fmt(z)}</small>` : ''}</span></button>`; }).join(''); }
   // The Versions list: what changed since the version before.
   function versionsPanel() { const V = versions(), H = history_(); diffs = [];
     const spark = f => { const p = V.map((v, i) => share(H[i][ms].firm[f])), top = Math.max(1, ...p.filter(x => x != null)); let o = '', pen = false; p.forEach((x, i) => { if (x == null) { pen = false; return; } o += (pen ? 'L' : 'M') + (2 + i / Math.max(1, V.length - 1) * 60).toFixed(1) + ' ' + (20 - x / top * 17).toFixed(1); pen = true; });
@@ -344,13 +368,13 @@ function mount(host) {
     if (pick.kind === 'param') { const cats = agg('category', g.ids, id => rowsOf(id).filter(x => P(x) === pick.key));
       return h + `<p class="cv-lead">${fmt(g.met)} of ${fmt(g.req)} filled.</p>` + (cats.length > 1 ? cats.map(c => `<div class="cv-row cv-two cv-slim"><span class="cv-t">${esc(c.k)}</span><span class="cv-v">${fmt(c.met)} of ${fmt(c.req)}</span>${bar(c.met, c.req, null)}</div>`).join('') : '') + copyBtn(g.miss, `The ${many(g.miss.size, 'element')} with this value missing`) + valueRows(g.ids, pick.key); }
     const ps = agg('param', g.ids).filter(x => x.met < x.req || x.late), s = short(g.met, g.req, t), cut = s ? shortest(ps, s)[0].length : 0;
-    h += headline(g.met, g.req, t, g.ids.size, g.late, lateNow(g.ids)) + (g.late ? (l => copyBtn(l, `The ${many(l.length, 'element')} with a late value`))([...g.ids].filter(i => isLate(i))) : '') + copyBtn(g.miss, `The ${many(g.miss.size, 'element')} with a value missing`) + `<h3>Values missing, by parameter</h3>` +
+    h += headline(g.met, g.req, t, g.ids.size, g.late, lateNow(g.ids)) + (pick.kind === 'firm' ? pace(pick.key) : '') + (g.late ? (l => copyBtn(l, `The ${many(l.length, 'element')} with a late value`))([...g.ids].filter(i => isLate(i))) : '') + copyBtn(g.miss, `The ${many(g.miss.size, 'element')} with a value missing`) + `<h3>Values missing, by parameter</h3>` +
       (ps.map((x, i) => paramRow(x, `data-sub="${esc(x.k)}"`, false) + (cut && i === cut - 1 && cut < ps.length ? `<p class="cv-cut">The ${cut === 1 ? 'parameter' : cut + ' parameters'} above ${cut === 1 ? 'reaches' : 'reach'} the ${t}&nbsp;% target here</p>` : '')).join('') || '<p class="cv-empty">Everything is filled.</p>');
     return h + `<h3>Elements</h3>` + elementRows(g.ids); }
   function bepPanel() { const m = M(), w = when(m);
     if (pick && !pick.ids) return groupPage();
     let h = `<h2>${esc(m.name)}</h2><p class="cv-kick">${[m.date ? 'Due ' + day(m.date) + (w[0] ? ', ' + (w[1] ? '<b class="cv-late">' + mark('late', 'late') + w[0] + '</b>' : w[0]) : '') : '', lodOf(m) ? 'LOD ' + lodOf(m) : ''].filter(Boolean).join('. ')}</p>` +
-      (m.required ? projectHeadline() : '<p class="cv-lead">Nothing is required of this model at this milestone.</p>');
+      (m.required ? projectHeadline() + pace('') : '<p class="cv-lead">Nothing is required of this model at this milestone.</p>');
     h += `<div class="cv-seg" role="group" aria-label="List by">${BY.filter(([k]) => k !== 'versions' || versions()).map(([k, t]) => `<button type="button" data-by="${k}" aria-pressed="${by === k}">${t}</button>`).join('')}</div>`;
     if (by === 'next') return h + overview();
     if (by === 'time') return h + matrix();
@@ -368,8 +392,8 @@ function mount(host) {
     if (D.code.skipped) return title + `<p class="cv-empty">${esc(D.code.skipped)}</p>`;
     const n = tallyCode(), c = STATUS[status];
     if (D.codeCount) return title + `<p class="cv-kick">In the version of ${day(D.exported.slice(0, 10))}</p>` + (Object.keys(n).length ? RANK.filter(k => n[k]).map(k => `<div class="cv-row">${mark(STATUS[k][2], STATUS[k][0])}<span class="cv-t">${STATUS[k][1]}</span><span class="cv-v">${fmt(n[k])}</span></div>`).join('') : '<p class="cv-empty">The code check was not run on this version.</p>') + `<p class="cv-empty">Only the counts are kept for an earlier version. The latest one lists every check.</p><p><button type="button" class="cv-btn" data-latest>Go to the latest version</button></p>`;
-    let h = title + `<p class="cv-kick">Houses and small buildings. ${esc(D.code.place || 'No local changes applied')}.</p>
-    <div class="cv-seg cv-status" role="group" aria-label="Result">${Object.entries(STATUS).filter(([s]) => n[s]).map(([s, [k, t, sh]]) => `<button type="button" data-status="${s}" aria-pressed="${status === s}"><b>${mark(sh, k)}${n[s]}</b>${t}</button>`).join('')}</div>`;
+    let h = title + `<p class="cv-kick">${isOld() ? `In the version of ${day(D.exported.slice(0, 10))}` : `Houses and small buildings. ${esc(D.code.place || 'No local changes applied')}`}.</p>
+    <div class="cv-seg cv-status" role="group" aria-label="Result">${Object.entries(STATUS).filter(([s]) => n[s]).map(([s, [k, t, sh]]) => `<button type="button" data-status="${s}" aria-pressed="${status === s}"><b>${mark(sh, k)}${n[s]}</b>${t}</button>`).join('')}</div>`; diffs = []; const news = codeChanges(); if (news) h += news + `<h3>${c[1]}</h3>`;
     const g = new Map(); for (const x of D.code.results) if (x.s === status) { if (!g.has(x.r)) g.set(x.r, []); g.get(x.r).push(x); }
     if (status === 'missing-info') { const F = facts(), fill = F.filter(f => !f.hand), hand = F.filter(f => f.hand), free = D.code.results.filter(x => x.s === status && !todoOf(x).some(a => a.hand)).length, wait = n[status] || 0;
       const row = f => { const on = factOpen === f.k; return `<button type="button" class="cv-row cv-two" data-fact="${f.k}" aria-expanded="${on}"><span class="cv-t">${esc(f.t)}<small>${[f.p && brk(f.p), f.ids.size ? many(f.ids.size, 'element') : 'Whole building'].filter(Boolean).join(', ')}</small></span><span class="cv-v">${fmt(f.n.size)}</span></button>` + (on ? fix(f.l, f.k) + copyBtn(f.ids, 'The elements that need this') : ''); };
@@ -378,8 +402,9 @@ function mount(host) {
         (hand.length ? `<h3>To check by hand</h3><p class="cv-lead">The check cannot read these from the model yet.</p>` + hand.map(row).join('') : '') + '<h3>By rule</h3>'; }
     for (const [r, list] of [...g].sort((a, b) => b[1].length - a[1].length)) { const R = D.code.rules[r], on = open === r;
       h += `<button type="button" class="cv-row cv-two" data-open="${r}" aria-expanded="${on}"><span class="cv-t">${esc(R.title)}<small>${esc(R.article)}</small></span><span class="cv-v">${list.length}</span></button>`;
-      if (on) h += `<div class="cv-rule"><p>${esc(R.plain)}</p>${list.slice(0, limit).map(x => { const p = D.code.parts[x.e], it = !!pick && pick.part === x.e;
-        return `<button type="button" class="cv-part" data-part="${esc(x.e)}" aria-pressed="${it}">${esc(p.kind === 'home' ? 'Whole building' : p.kind === 'storey' ? (/^level\b/i.test(p.label) ? '' : 'Level ') + p.label : [p.label, idText(+x.e.slice(4))].filter(Boolean).join(', '))}<small>${esc(why(x))}</small></button>${x.s === 'fail' || it || list.length === 1 ? fix([x]) : ''}`; }).join('')}${more(list.length)}</div>`; }
+      const one = status === 'fail' && list.length > 1 && list.every(x => same(x.a || [], list[0].a || []));      // the same advice for every one of them is said once
+      if (on) h += `<div class="cv-rule"><p>${esc(R.plain)}</p>${one ? fix([list[0]]) : ''}${list.slice(0, limit).map(x => { const p = D.code.parts[x.e], it = !!pick && pick.part === x.e;
+        return `<button type="button" class="cv-part" data-part="${esc(x.e)}" aria-pressed="${it}">${esc(partName(x.e, p))}<small>${esc(why(x))}${since(x) ? `<span class="cv-block">${since(x)}</span>` : ''}</small></button>${!one && (x.s === 'fail' || it || list.length === 1) ? fix([x]) : ''}`; }).join('')}${more(list.length)}</div>`; }
     h += levelNote();
     if (status === 'missing-info' && D.code.warnings && D.code.warnings.length) { const W = new Map();       // the same sentence about nine rooms is one line
       for (const w of D.code.warnings) { const [, a, b] = w.match(/^([^:]{1,60}): (.+)$/) || [0, '', w]; if (!W.has(b)) W.set(b, []); if (a) W.get(b).push(a); }
@@ -395,7 +420,7 @@ function mount(host) {
     const B = `<h3>BIM Execution Plan${b ? `: ${a} of ${b} values filled` : ''}</h3>` + (r.length ? r.slice().sort((x, y) => x[1] % 2 - y[1] % 2 || over.has(P(y)) - over.has(P(x))).map(x => `<div class="cv-row">${over.has(P(x)) ? mark('late', 'late') : mark(x[1] === 1 ? 'full' : x[1] === 2 ? 'cross' : 'ring', x[1] === 1 ? 'met' : 'far')}<span class="cv-t cv-code">${brk(P(x))}${over.has(P(x)) ? `<small>Was due at ${dueWords(over.get(P(x)).at)}</small>` : ''}</span><span class="cv-v cv-w${x[1] === 1 ? ' cv-quiet' : ''}">${esc(say(x))}</span></div>`).join('') : '<p class="cv-empty">The plan asks nothing of this element.</p>');
     const Z = `<h3>Over time</h3>` + D.milestones.map((m, i) => { const q = D.sets[m.set][el] || [], n = q.filter(x => x[1] === 1).length;
       return q.length ? `<button type="button" class="cv-row" data-elms="${i}" aria-pressed="${i === ms}">${lateOn(el, i) && (i === ms || dayNum(m.date || '9999-01-01') < today) ? mark('late', 'late') : m.date && dayNum(m.date) > today && i !== ms ? mark(n === q.length ? 'full' : 'ring', n === q.length ? 'met' : 'none') : shareMark(tone(n, q.length, m.target))}<span class="cv-t">${esc(m.name)}<small>${[m.date ? day(m.date) : '', e && lodOf(m, S(e[1])) ? 'LOD ' + lodOf(m, S(e[1])) : ''].filter(Boolean).join(', ')}</small></span><span class="cv-v">${n} of ${q.length}<small>${q.length > n ? q.length - n + ' missing' : ''}</small></span>${bar(n, q.length, null)}</button>` : ''; }).join('');
-    const K = `<h3>Building code${c.length ? ': ' + many(c.length, 'check') : ''}</h3>` + (c.map(x => `<div class="cv-part">${mark(STATUS[x.s][2], STATUS[x.s][0])}${esc(D.code.rules[x.r].title)}: ${STATUS[x.s][1].toLowerCase()}<small>${esc(why(x))}</small></div>`).join('') || `<p class="cv-empty">${D.codeCount ? 'Shown for the latest version only.' : D.code.skipped ? 'The code check was not run on this model.' : 'No automated code rule applies to this element.'}</p>`) + fix(c);
+    const K = `<h3>Building code${c.length ? ': ' + many(c.length, 'check') : ''}</h3>` + (c.map(x => `<div class="cv-part">${mark(STATUS[x.s][2], STATUS[x.s][0])}${esc(D.code.rules[x.r].title)}: ${STATUS[x.s][1].toLowerCase()}<small>${esc(why(x))}${since(x) ? `<span class="cv-block">${since(x)}</span>` : ''}</small></div>`).join('') || `<p class="cv-empty">${D.codeCount ? 'Shown for the latest version only.' : D.code.skipped ? 'The code check was not run on this model.' : 'No automated code rule applies to this element.'}</p>`) + fix(c);
     return h + (mode === 'code' ? K + (b ? Z : '') + B : (b ? Z : '') + B + K); }
 
   /* ---------- the milestones, as a timeline */
@@ -417,7 +442,7 @@ function mount(host) {
   function paint() { const count = {}; let col;
     if (mode === 'bep') col = stateOf;
     else if (D.codeCount) col = () => 'none';
-    else col = id => { if (pick && pick.part) return STATUS[status][0]; const l = (byId.get(id) || []).filter(x => x.s === status && (open == null || x.r === open)); return l.length ? STATUS[status][0] : 'none'; };
+    else col = id => { if (pick && pick.tone) return pick.tone; if (pick && pick.part) return STATUS[status][0]; const l = (byId.get(id) || []).filter(x => x.s === status && (open == null || x.r === open)); return l.length ? STATUS[status][0] : 'none'; };
     const focus = el != null && !inPlace;
     const on = id => focus ? id === el : !inPick(id) ? false : mode === 'bep' ? true : pick ? true : col(id) !== 'none';
     const ids = new Set(mode === 'bep' ? E.keys() : D.codeCount ? [] : byId.keys()); if (pick && pick.ids) for (const i of pick.ids) ids.add(i); if (focus) ids.add(el);
@@ -436,6 +461,7 @@ function mount(host) {
     if (!U.legend) return; U.legend.hidden = !!off; if (off) return;
     const f = v => String(+(+v).toFixed(1));
     if (mode === 'bep') rows = (n.late ? [['late', oneParam() ? 'Missing and late' : 'Late: due at a past milestone']] : []).concat(oneParam() ? [['mid', 'Missing'], ['met', 'Filled']] : [['far', `Far: under ${f(.5 * t)} % filled`], ['mid', `Halfway: ${f(.5 * t)} % and up`], ['near', `Close: ${f(.75 * t)} % and up`], ['met', `At the ${t} % target or over`]]);
+    else if (pick && pick.tone) rows = [[pick.tone, esc(pick.name)]];
     else rows = [[STATUS[status][0], { fail: 'Elements in a failed check', 'missing-info': 'Elements that need information', pass: 'Elements in a passed check', 'not-automated': 'Elements to check by hand' }[status]]];
     if (D.gone && D.gone.size) { rows.push(['gone', 'Not modelled yet, so not shown']); n.gone = D.gone.size; }
     if (mode === 'bep' && n.none) rows.push(['none', oneParam() ? 'Not asked' : 'Nothing asked']);
@@ -468,6 +494,7 @@ function mount(host) {
     else if (d.open != null) { open = open === +d.open ? null : +d.open; pick = null; top = false; focusNext = `${here} [data-open="${d.open}"]`; }
     else if (d.part != null) { const p = D.code.parts[d.part]; pick = pick && pick.part === d.part || p.kind === 'home' ? null : { ids: new Set(partIds(d.part, open).filter(i => i >= 0)), part: d.part, name: p.label }; top = false; focusNext = `${here} [data-part="${d.part}"]`; }
     else if (d.diff != null) { const x = diffs[+d.diff], was = pick && pick.diff && pick.name === x.name; el = null; pick = was ? null : { ids: x.ids, name: x.name, diff: true }; top = false; focusNext = `${here} [data-diff="${d.diff}"]`; }
+    else if (d.cdiff != null) { const x = diffs[+d.cdiff], was = changed === x.id; el = null; changed = was ? '' : x.id; pick = was || !x.ids.size ? null : { ids: x.ids, name: x.name, diff: true, tone: x.tone }; limit = 20; top = false; focusNext = `${here} [data-cdiff="${d.cdiff}"]`; }
     else if (d.el != null) { inPlace = false; el = +d.el; focusNext = `${here} [data-back]`; }
     else if (d.back != null) { if (el != null) el = null; else if (pick && pick.param) pick = { kind: pick.kind, key: pick.key, firm: pick.firm }; else pick = null; top = false; focusNext = `${here} .cv-back, ${here} .cv-seg [aria-pressed="true"]`; }
     else if (d.up != null) { el = null; pick = { kind: pick.kind, key: pick.key, firm: pick.firm }; top = false; }
@@ -476,6 +503,7 @@ function mount(host) {
     else if (d.clear != null) { el = null; if (d.clear !== 'el') pick = null; top = false; }
     else return;
     if (!d.fact && !(pick && pick.part === 'fact:' + factOpen)) factOpen = '';
+    if (d.cdiff == null && d.more == null && d.copy == null && !(pick && pick.tone)) changed = '';
     draw(); if (top) toTop(); }
   // On a phone the panel is part of the page, so the page scrolls to it.
   const toTop = () => { U.panel.scrollTop = 0; if (U.panel.scrollHeight <= U.panel.clientHeight + 1 && matchMedia('(max-width:900px)').matches && (el != null || pick)) U.panel.scrollIntoView({ block: 'start' }); };
@@ -490,7 +518,7 @@ function mount(host) {
     if (typeof ResizeObserver !== 'undefined') { let w = 0; new ResizeObserver(() => { if (D && U.hist.clientWidth !== w) { w = U.hist.clientWidth; hist(); } }).observe(U.hist); } }
 
   const api = {
-    setData(d, plans) { stop(); D = base = d || null; vi = d && d.versions ? d.versions.length - 1 : 0; series = null; inPlace = false; el = pick = open = null; factOpen = ''; frameKey = ''; limit = 20; by = 'next'; score = null; late = []; labels.clear(); types.clear();
+    setData(d, plans) { stop(); D = base = d || null; vi = d && d.versions ? d.versions.length - 1 : 0; series = null; codeAt = []; changed = ''; inPlace = false; el = pick = open = null; factOpen = ''; frameKey = ''; limit = 20; by = 'next'; score = null; late = []; labels.clear(); types.clear();
       plan.set(D ? plans : plans || null, true);
       if (!D) { for (const k of ['tabs', 'panel', 'strip', 'legend', 'hist']) if (U[k]) U[k].innerHTML = ''; if (U.scope) U.scope.hidden = true; return; }
       E = new Map(D.elements.map(e => [e[0], e])); indexCode();
@@ -604,7 +632,7 @@ function makePlan(box, onPick, nameOf) {
 }
 
 /* ---------- versions: an earlier file of the same model, put back together from what differs from the latest one.
-   D.versions (oldest first, the latest last) is written by docs/compliance-dashboard/web/history.cjs. */
+   D.versions (oldest first, the latest last) is written by versions.js. */
 function versionOf(D, i) {
   const v = D.versions && D.versions[i]; if (!v || !v.counts) return D;
   const gone = new Set(v.gone), els = new Map(D.elements.filter(e => !gone.has(e[0])).map(e => [e[0], e]));
@@ -615,9 +643,15 @@ function versionOf(D, i) {
       const r = now[id]; if (!r) continue; const w = v.rows[id]; if (!w) { o[id] = r; continue; }
       const by = new Map(w.map(x => [x[0], x])); o[id] = r.map(x => by.get(x[0]) || x); }
     return o; });
-  return Object.assign({}, D, { exported: v.exported, elements: [...els.values()], sets, gone, codeCount: v.code || {},
+  return Object.assign({}, D, { exported: v.exported, elements: [...els.values()], sets, gone, ...(v.checks ? { code: codeOf(D.code, v) } : { codeCount: v.code || {} }),
     milestones: D.milestones.map((m, j) => Object.assign({}, m, { set: j, met: v.counts[j][0], required: v.counts[j][1], rules: m.rules.map((r, k) => Object.assign({}, r, { value: v.rules[j][k][0], pass: v.rules[j][k][1], ids: v.rules[j][k][2] })) })) });
 }
+
+// The building code results of an earlier version: v.checks holds the ones that differ, 0 when there was no such check.
+function codeOf(C, v) { const k = x => x.r + '|' + x.e, left = new Set(Object.keys(v.checks)), results = [];
+  for (const x of C.results) { const w = v.checks[k(x)]; left.delete(k(x)); if (w === undefined) results.push(x); else if (w) results.push(w); }
+  for (const n of left) if (v.checks[n]) results.push(v.checks[n]);
+  return Object.assign({}, C, { results, parts: Object.assign({}, C.parts, v.parts), warnings: v.warnings || C.warnings }); }
 
 root.ComplianceView = { mount, STATES, versionOf };
 })(typeof window !== 'undefined' ? window : globalThis);

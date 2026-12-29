@@ -6,6 +6,7 @@ body{--panel:var(--stage-900);--raise:var(--stage-800);--line:var(--hairline);--
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 #sidePane,#side{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--panel)}#side{flex:1}
 #stripPane{height:100%;background:var(--panel);border-top:1px solid var(--line);overflow:auto}
+#verbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 16px;border-bottom:1px solid var(--line);color:var(--mid)}#verHost{display:flex;gap:8px}#verText.bad{color:var(--bad)}
 #plan{height:100%;overflow:hidden}
 #note,#start p,#busy{margin:0}
 #head{display:flex;align-items:center;gap:var(--ds-space-3);padding:var(--ds-space-3) 18px;border-bottom:1px solid var(--line)}#planName{flex:1;font-weight:600;overflow-wrap:anywhere}

@@ -45,9 +45,15 @@ const srv = http.createServer((q, s) => {
             assert.strictEqual(await p.$eval('#sub', e => /September|October/.test(e.textContent)), true); }
           assert.ok(await p.$$eval('#plan .cv-gone', l => l.length) > 0, 'what the first version did not have is off the floor plan');
           assert.ok((await text('#legend')).includes('Not modelled yet, so not shown' + V[0].gone.length.toLocaleString('en-CA')));
-          await p.click('[data-mode="code"]'); assert.match(await text('#panel'), /Only the counts are kept/); await p.click('#panel [data-latest]'); await p.click('[data-mode="bep"]');
+          // The building code keeps every check of every version: the list, how long each has been failing, and what changed.
+          await p.click('[data-mode="code"]'); assert.match(await at(), new RegExp(`${V[0].code.fail} failed`)); assert.ok((await text('#panel .cv-status')).includes(V[0].code.fail + 'Failed')); assert.ok(await p.$('#panel [data-open]'), 'an earlier version lists its checks');
+          await p.click('#history [data-v="4"]'); const [was, is] = [V[3], V[4]].map(v => v.code.fail), rows = async t => { const r = (await p.$$eval('#panel [data-cdiff]', l => l.map(b => [b.querySelector('.cv-t').textContent, +b.querySelector('.cv-v').textContent]))).filter(x => t.test(x[0])); return r.reduce((s, x) => s + x[1], 0); };
+          assert.match(await at(), new RegExp(`${is} failed, ${was - is} fewer than on Oct 30`)); assert.strictEqual(await rows(/^New failures/) - await rows(/^Failed before/), is - was, 'the changes add up to the difference');
+          await p.click('#panel [data-status="fail"]'); await p.click('#panel [data-open]'); assert.match(await text('#panel .cv-part'), /Failing since|New in this version/);
+          await p.click('#panel [data-cdiff]'); assert.strictEqual(await p.getAttribute('#panel [data-cdiff]', 'aria-expanded'), 'true'); await p.click('#panel [data-cdiff]');
+          await p.click(`#history [data-v="${n1 - 1}"]`); await p.click('[data-mode="bep"]');
           assert.strictEqual(await text('#tabs'), latest, 'back to the latest version, nothing changed'); assert.strictEqual(await p.$$eval('#plan .cv-gone', l => l.length), 0);
-          await p.click('#history [data-v="4"]'); await p.click('#panel [data-by="versions"]'); assert.match(await text('#panel'), /emptied since Oct 30.*Emptied since then/);
+          await p.click('#history [data-v="4"]'); assert.match(await text('#panel'), /At the pace of the last four weeks, (it reaches|the share does not move)/); await p.click('#panel [data-by="versions"]'); assert.match(await text('#panel'), /emptied since Oct 30.*Emptied since then/);
           await p.click('#panel [data-diff="0"]'); assert.strictEqual(await p.getAttribute('#panel [data-diff="0"]', 'aria-pressed'), 'true'); await p.click('#scope [data-clear]');
           await p.click('#panel [data-by="next"]'); await p.click('#history [data-v="' + (n1 - 1) + '"]');
           // A click on the plan outlines the element and leaves every colour as it was; opened from a list, it stands alone.
