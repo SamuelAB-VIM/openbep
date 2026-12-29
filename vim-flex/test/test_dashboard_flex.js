@@ -96,8 +96,11 @@ async function levelUnits() {
     await p.evaluate(() => { window.__shell.onModelLoaded({ id: 'compliance-aside' }, 'C:/m/old-0.vim'); }); assert.ok(!await p.$eval('#side', e => e.hidden), 'the model out of sight is not taken for the open one');
     await p.evaluate(() => { window.__shell.onModelEmpty(); window.__shell.onModelLoaded({ id: 'vp0' }, 'C:/m/model.vim'); }); await p.waitForSelector('#history [data-v="2"]'); assert.strictEqual(await p.$$eval('#history [data-v]', l => l.length), 3, 'kept in the project');
     // another plan or firms file: the kept results no longer count, so they are left out until they are checked again
-    await p.evaluate(() => { window.__firms = { ...window.__firms, project: 'changed' }; window.__path = 'C:/m/firms.json'; }); await p.click('#openHost .ds-btn'); await p.waitForFunction(() => /checked against another plan/.test(document.querySelector('#verText').textContent));
+    await p.evaluate(() => { window.__firms = { ...window.__firms, project: 'changed' }; window.__path = 'C:/m/firms.json'; }); await p.click('#openHost .ds-btn'); await p.waitForFunction(() => /checked with another plan/.test(document.querySelector('#verText').textContent));
     assert.match(await text('#verText'), /^2 earlier versions were/); assert.ok(await p.$eval('#history', e => e.hidden)); await p.click('#verHost .ds-btn >> nth=1'); await p.waitForSelector('#history [data-v="2"]'); assert.strictEqual(await p.evaluate(() => window.__kept.size), 3);
+    // another model of the same project gets the plan, not the first model's firms
+    await p.evaluate(() => window.__shell.onModelLoaded({ id: 'vp0' }, 'C:/m/second.vim')); await p.waitForSelector('#milestones [data-ms]'); assert.strictEqual(await p.$$eval('#history [data-v]', l => l.length), 0);
+    await p.evaluate(() => window.__shell.onModelLoaded({ id: 'any name' }, 'C:/m/model.vim')); await p.waitForSelector('#history [data-v="2"]');
     await step(0); await p.click('#verHost .ds-btn >> nth=2'); await p.waitForFunction(() => document.querySelectorAll('#history [data-v]').length === 2); assert.strictEqual(await p.evaluate(() => window.__kept.size), 2, 'removed from the project');
     await p.evaluate(() => window.__shell.onModelEmpty()); assert.match(await text('#start'), /Open a model first/); assert.strictEqual(await text('#milestones'), '');
     assert.deepStrictEqual(errs, []); console.log('compliance workflow page in a stand-in VIM Flex: OK');

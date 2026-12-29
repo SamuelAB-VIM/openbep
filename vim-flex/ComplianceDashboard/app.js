@@ -39,7 +39,7 @@ const settings=()=>History.settingsOf(F,O,W);
 function verbar(){const v=D&&view.state().version,old=v&&v.i<v.n-1;$('#verbar').hidden=!D;addBtn.setDisabled(!!adding);
   againBtn.setVisible(stale.length>0&&!adding);dropBtn.setVisible(!!old&&!adding);againBtn.setLabel(stale.length===1?'Check it again':'Check them again');
   $('#verText').className=verNote&&!adding?'bad':'';
-  $('#verText').textContent=adding||verNote||(stale.length?`${stale.length===1?stale[0].file+' was':stale.length+' earlier versions were'} checked against another plan.`:'')}
+  $('#verText').textContent=adding||verNote||(stale.length?`${stale.length===1?stale[0].file+' was':stale.length+' earlier versions were'} checked with another plan, levels or firms.`:'')}
 async function showVersions(){const d=D;let r;try{r=await History.attach(d,await settings())}catch(x){console.error(x);verNote='The earlier versions could not be read.';r={stale:[]}}
   if(d!==D) return false;stale=r.stale;if(!layout.userResized('strip')) layout.setSize('strip',d.versions?460:330);return true}
 async function addFiles(files,failed){const j=run,d=D;verNote='';let file='';
@@ -64,15 +64,15 @@ async function openPlan(){let path;try{path=await VimFlex.app.pickFile({extensio
 async function usePlan(path){let text='';
   try{const t=await q("SELECT content AS c FROM read_text('"+String(path).replace(/\\/g,'/').replace(/'/g,"''")+"')");text=t.rowCount?String(t.column('c').get(0)):''}catch(x){note('The file could not be read.','bad');console.error(x);return}
   let L=null;try{L=JSON.parse(text)}catch(x){}
-  if(L&&L.format==='openbep-organized-levels'){const bad=window.OrganizedLevels.problem(L);if(bad||!F){note(bad||'Open the plan first, then the organized levels.','bad');return}O=L;History.keepFiles({F,O,W});await runCheck();return}
-  if(L&&L.format==='openbep-firms'){const bad=window.OpenbepFirms.problem(L);if(bad||!F){note(bad||'Open the plan first, then the firms.','bad');return}W=L;History.keepFiles({F,O,W});await runCheck();return}
+  if(L&&L.format==='openbep-organized-levels'){const bad=window.OrganizedLevels.problem(L);if(bad||!F){note(bad||'Open the plan first, then the organized levels.','bad');return}O=L;History.keepFiles({F,O,W,model});await runCheck();return}
+  if(L&&L.format==='openbep-firms'){const bad=window.OpenbepFirms.problem(L);if(bad||!F){note(bad||'Open the plan first, then the firms.','bad');return}W=L;History.keepFiles({F,O,W,model});await runCheck();return}
   const r=readRequirementFile(text);if(r.error){note(r.error,'bad');return}
-  F=r.F;History.keepFiles({F,O,W});await runCheck()}
+  F=r.F;History.keepFiles({F,O,W,model});await runCheck()}
 // Nothing of an earlier result may stay on screen: not the panel, the plan, or the colours in 3D.
 function reset(){const had=!!D;D=null;plans=null;stale=[];verNote=adding='';job++;view.setData(null);window.__compliance=null;verbar();
   if(had&&model) void(async()=>{const j=job;try{await VimFlex.scene.colors.clear(G);if(j!==job) return;if(hides){hides=false;await VimFlex.scene.visibility.set({hidden:null},{viewportId:VP,group:'compliance'});if(j!==job) return}await VimFlex.scene.selection.clear(at);if(j===job) await VimFlex.scene.visibility.showAll(at)}catch(x){console.error(x)}})()}
 // A project remembers its plan, levels and firms, so its versions can be shown when it is opened again.
-async function recall(){const m=model,k=await History.keptFiles();if(m!==model) return;if(k) ({F,O=null,W=null}=k);await runCheck()}
+async function recall(){const m=model,k=await History.keptFiles();if(m!==model) return;if(k){F=k.F;if(History.samePath(k.model,m)){O=k.O||null;W=k.W||null}}await runCheck()}
 async function runCheck(){if(!F||!model) return idle();const j=++run;reset();note('');busy('Reading the model');
   try{
     if(((await VimFlex.vimFiles.list())||[]).length>1) throw plain('This page checks one .vim at a time. Open a single model.');
@@ -82,6 +82,6 @@ async function runCheck(){if(!F||!model) return idle();const j=++run;reset();not
     window.FloorPlan.build({read:d.links.read,key:'index',only:O?d.floors.map(f=>f.name):null,renamed:O&&d.organized.renamed}).then(p=>p,x=>{console.error(x);return{error:true,floors:[]}}).then(p=>{if(j===run) view.setPlans(plans=p)});
   }catch(x){if(j!==run) return;reset();busy('');note(x&&x.plain?x.message:'This model could not be checked against the plan.','bad');console.error(x)}}
 Widgets.createWorkflowShell({viewport:layout.viewport,viewportId:VP,controlBar:true,
-  onModelLoaded:(vp,path)=>{if(vp&&vp.id&&vp.id!==VP) return;const other=String(path||'')!==model;if(other) O=W=null;model=String(path||'');note('');idle();void(other?recall():runCheck())},
+  onModelLoaded:(vp,path)=>{if(vp&&vp.id===History.ASIDE) return;const other=String(path||'')!==model;if(other) O=W=null;model=String(path||'');note('');idle();void(other?recall():runCheck())},
   onModelEmpty:()=>{run++;O=W=null;model='';reset();busyText='';note('');idle()}});
 idle();window.__compliancePage={usePlan,addFiles:p=>addFiles(p,f=>f+' could not be checked.')};

@@ -2,10 +2,13 @@
 // and packs them beside the open model's results so the screen can step through them (versions.js, view.js).
 import * as VQ from "./lib/vf-query.js";
 import { plain } from "./tables.js";
-const KEY = "compliance/versions/", ASIDE = "compliance-aside", KEEP = "1";   // KEEP: raise it when results kept by an older page must be checked again
+const KEY = "compliance/versions/", KEEP = "1";   // KEEP: raise it when results kept by an older page must be checked again
+/** The view that opens an earlier file: the page must not take its model for the open one. */
+export const ASIDE = "compliance-aside";
 const store = () => VimFlex.project.data;
 const keyOf = (r) => KEY + encodeURIComponent(r.exported + " " + r.file);
 const oneLine = (p) => String(p).replace(/\\/g, "/").toLowerCase();
+export const samePath = (a, b) => oneLine(a) === oneLine(b);
 
 // Results are text of many repeated words: compressed, they are a small part of their size in the project file.
 async function through(stream, bytes) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
@@ -61,6 +64,7 @@ export async function add({ path, open, D, settings, check, say }) {
 }
 /** The plan, the organized levels and the firms opened in this project. */
 const FILES = "compliance/files", inProject = async () => !!(await VimFlex.project.status())?.hasProject;
-export async function keepFiles(f) { try { if (await inProject()) await store().set(FILES, f); } catch (x) { console.error(x); } }
-export async function keptFiles() { try { const f = await inProject() && await store().get(FILES); return f && f.F ? f : null; } catch (x) { console.error(x); return null; } }
+let last = Promise.resolve();   // one after the other, so the newest is the one that stays
+export const keepFiles = (f) => (last = last.then(async () => { if (await inProject()) await store().set(FILES, await squeeze(f)); }).catch((x) => console.error(x)));
+export async function keptFiles() { await last; try { const f = await inProject() && await store().get(FILES); return f ? await unsqueeze(f) : null; } catch (x) { console.error(x); return null; } }
 export const remove = (v) => store().delete(keyOf(v));

@@ -49,7 +49,7 @@ node build.cjs site/model.vim <requirement file.json> <openbep folder> <openbuil
 
 Export the model again from time to time and keep each `.vim`.
 
-In VIM Flex, open the latest file in a project and press **Add an earlier version**. The page checks that file out of sight and keeps its results in the project, with the plan. If you open another plan later, it offers to check the earlier files again.
+In VIM Flex, open the latest file in a project and press **Add an earlier version**. The page checks that file out of sight and keeps its results in the project, with the plan, the levels and the firms. If you change one of these later, it offers to check the earlier files again.
 
 For the web page, run `build.cjs` on each file with the same requirement file and firms file, each into its own `OUT` folder (`EXPORTED=2026-10-30T16:00:00Z` gives the export date when the file's own date is not it). Then, from the `web` folder:
 
