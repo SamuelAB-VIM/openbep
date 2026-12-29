@@ -23,7 +23,7 @@ export async function check({ F, O, W, q, path, fileName, say }) {
   // the model's own levels, or the organized ones when the person opened that file
   const docOf = (e) => (T.bimDocument[e.bimDocumentIndex] || {}).title || "";
   const exported = await exportedOn(links.read);
-  const levels = T.level.filter((l) => T.element[l.elementIndex]).map((l) => ({ index: l.index, element: l.elementIndex, name: T.element[l.elementIndex].name || "", z: l.elevation, doc: docOf(T.element[l.elementIndex]) }));
+  const levels = T.level.filter((l) => T.element[l.elementIndex]).map((l) => ({ index: l.index, element: l.elementIndex, name: T.element[l.elementIndex].name || "", z: l.stands, doc: docOf(T.element[l.elementIndex]) }));
   const org = window.OrganizedLevels.apply(O, levels, T.element.map((e) => ({ index: e.index, id: val(e.revitId), doc: docOf(e), level: e.levelIndex })));
   for (const [e, name] of org.names) T.element[e].name = name;
   const floors = org.floors.map((name) => ({ name }));

@@ -26,8 +26,8 @@ export async function openFile(q, path) {
     const cols = names.map((n) => t.columns.find((c) => c.type === "index" && c.name === n)).filter(Boolean), r = await readRows(read, t, 0, t.rowCount, cols.map((c) => c.raw));
     for (const c of cols) out[k][c.name] = r.cols[c.raw];
   }
-  const lt = file.byName.get("Vim.Level"), ec = lt && lt.columns.find((c) => c.name === "Elevation");
-  out.elevation = ec ? Array.from((await readRows(read, lt, 0, lt.rowCount, [ec.raw])).cols[ec.raw]) : [];
+  const lt = file.byName.get("Vim.Level"), heights = async (name) => { const c = lt && lt.columns.find((c) => c.name === name); return c ? Array.from((await readRows(read, lt, 0, lt.rowCount, [c.raw])).cols[c.raw]) : []; };
+  out.elevation = await heights("Elevation"); out.stands = await heights("ProjectElevation");   // read from the survey or project base point; and where the level stands in the model, the same for every linked model
   return out;
 }
 /** An error whose text is written for the person at the screen; any other error only goes to the console. */
@@ -45,6 +45,7 @@ export async function readTables(q, plan, norm, readPlan, say, links) {
   for (const [k, t] of Object.entries(small)) T[k] = placed(await rowsOf(q, "SELECT * FROM " + t + ' ORDER BY "index"'));
   for (const c of T.category) if (c.builtInCategory && !/^OST_/.test(c.builtInCategory)) c.builtInCategory = "OST_" + c.builtInCategory;
   if (links.elevation.length === T.level.length) T.level.forEach((l, i) => { l.elevation = links.elevation[i]; });
+  T.level.forEach((l, i) => { l.stands = links.stands.length === T.level.length && links.stands.some((h) => h) ? links.stands[i] : l.elevation; });
   for (const d of T.bimDocument) { d.isWorkshared = yes(d.isWorkshared); d.isLinked = yes(d.isLinked); }
   for (const f of T.family) f.isInPlace = yes(f.isInPlace);
   for (const g of T.grid) for (const k of ["startPoint", "endPoint"]) for (const a of ["x", "y"]) g[k + "_" + a.toUpperCase()] = g[k + "_" + a];

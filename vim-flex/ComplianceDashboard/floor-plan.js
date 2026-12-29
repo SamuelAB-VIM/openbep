@@ -32,7 +32,8 @@ async function build({ read, key, only, renamed, maxBytes }) {
   const node = await col('Vim.Node', 'index:Vim.Element:Element', Int32Array), name = await col('Vim.Element', 'string:Name', Int32Array);
   const cat = await col('Vim.Element', 'index:Vim.Category:Category', Int32Array), catName = await col('Vim.Category', 'string:Name', Int32Array);
   let id = await col('Vim.Element', 'long:Id', BigInt64Array); if (!id.length) id = await col('Vim.Element', 'int:Id', Int32Array);
-  // Revit gives a level two heights: the one people read, and ProjectElevation, where it stands in the model. They differ when the project has a base height.
+  // A level has two heights: Elevation, read from the survey point or the project base point (its type's Elevation Base),
+  // and ProjectElevation, where it stands in the model. They differ by the height of that point, which each linked model sets for itself.
   const proj = await col('Vim.Level', 'double:ProjectElevation', Float64Array), z = proj.some(h => h) ? proj : await col('Vim.Level', 'double:Elevation', Float64Array), read0 = await col('Vim.Level', 'double:Elevation', Float64Array), lvEl = await col('Vim.Level', 'index:Vim.Element:Element', Int32Array);
   const keyOf = e => key === 'index' ? e : Number(id[e]);
 
