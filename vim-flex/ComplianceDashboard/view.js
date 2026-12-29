@@ -552,13 +552,22 @@ function makePlan(box, onPick, nameOf) {
   say('No floor plan to show.');
 
   const hatch = [...svg.querySelectorAll('pattern')];
+  const BANDS = 16;                                        // a room cut into strips: where in each strip its floor runs from and to
+  function runsOf(r) { const rings = r.d.split('Z').filter(Boolean).map(l => l.slice(1).split('L').map(p => p.split(' ').map(Number)));
+    return Array.from({ length: BANDS }, (_, j) => { const y = r.box[1] + (j + .5) / BANDS * r.box[3] + 1e-6, xs = [];
+      for (const l of rings) l.forEach((p, i) => { const q = l[(i + 1) % l.length]; if (p[1] < y !== q[1] < y) xs.push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); });
+      xs.sort((a, b) => a - b); const out = []; for (let i = 0; i + 1 < xs.length; i += 2) out.push([xs[i], xs[i + 1]]); return out; }); }
   function apply() { world.setAttribute('transform', `matrix(${tf.s} 0 0 ${tf.s} ${tf.x} ${tf.y})`);
     for (const p of hatch) p.setAttribute('patternTransform', `scale(${1 / tf.s}) rotate(45)`);
-    // room names, largest room first: one that would cover another moves down inside its room, or waits until there is space
-    const put = []; for (const l of labels) { const w = l.box[2] * tf.s, h = l.box[3] * tf.s, two = h > 40, x = l.box[0] * tf.s + tf.x + 5, top = l.box[1] * tf.s + tf.y, tall = two ? 32 : 17; let y = null;
-      if (w > l.w + 6 && h > 18) for (const at of [0, (h - tall) / 2, h - tall - 2]) if (at >= 0 && !put.some(p => x < p[2] && x + l.w > p[0] && top + at < p[3] && top + at + tall > p[1])) { y = top + at; break; }
-      l.g.style.display = y === null ? 'none' : ''; if (y === null) continue; put.push([x, y, x + l.w, y + tall]);
-      l.g.setAttribute('transform', `translate(${x.toFixed(1)} ${(y + 14).toFixed(1)})`); l.b.style.display = two ? '' : 'none'; }
+    // room names, largest room first: each stands on its own room's floor and covers no other name, or waits until there is space
+    const put = []; for (const l of labels) { const h = l.box[3] * tf.s / BANDS, y0 = l.box[1] * tf.s + tf.y; let at = null, way;
+      for (way of l.ways) { const wide = way.w, tall = way.lines.length * 15 + 4, n = Math.ceil(tall / h); if (l.box[2] * tf.s <= wide + 8 || n > BANDS) continue;
+        for (let j = 0; j + n <= BANDS && !at; j++) { let runs = l.runs[j];
+          for (let k = j + 1; k < j + n && runs.length; k++) runs = runs.flatMap(a => l.runs[k].map(b => [Math.max(a[0], b[0]), Math.min(a[1], b[1])]).filter(r => r[1] > r[0]));
+          const y = y0 + j * h; for (const r of runs) { const x = r[0] * tf.s + tf.x + 5; if ((r[1] - r[0]) * tf.s > wide + 8 && !put.some(p => x < p[2] && x + wide > p[0] && y < p[3] && y + tall > p[1])) { at = [x, y, x + wide, y + tall]; break; } } }
+        if (at) break; }
+      l.g.style.display = at ? '' : 'none'; if (!at) continue; put.push(at); l.g.setAttribute('transform', `translate(${at[0].toFixed(1)} ${(at[1] + 14).toFixed(1)})`);
+      if (l.way !== way) { l.way = way; l.g.innerHTML = way.lines.map((t, i) => `<text class="${t === l.size ? 'cv-rm' : 'cv-rn'}" y="${i * 15}">${esc(t)}</text>`).join(''); } }
     const nice = [.5, 1, 2, 5, 10, 20, 50, 100, 200].find(m => m * tf.s >= 56) || 500; scale.firstChild.style.width = (nice * tf.s).toFixed(0) + 'px'; scale.lastChild.textContent = nice + ' m'; }
   function target(b, pad) { const [W, H] = size(), s = Math.min((W - 2 * pad) / Math.max(b[2], .01), (H - 2 * pad) / Math.max(b[3], .01)); return { s, x: (W - b[2] * s) / 2 - b[0] * s, y: (H - b[3] * s) / 2 - b[1] * s }; }
   function go(to, smooth) { cancelAnimationFrame(anim); const from = tf, calm = !smooth || matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -573,8 +582,10 @@ function makePlan(box, onPick, nameOf) {
     world.innerHTML = f.rooms.map(r => `<path class="cv-room" data-k="${r.k}" d="${r.d}">${tip(r)}</path>`).join('') +
       shapes.map(s => s.dot ? `<path class="cv-s cv-dot" data-k="${s.k}" d="M${(s.box[0] + s.box[2] / 2).toFixed(3)} ${(s.box[1] + s.box[3] / 2).toFixed(3)}l0.001 0">${tip(s)}</path>` : `<path class="cv-s cv-${s.kind}" data-k="${s.k}" d="${s.d}">${tip(s)}</path>`).join('');
     for (const p of world.children) { const k = +p.dataset.k; p._base = p.getAttribute('class'); if (!nodes.has(k)) nodes.set(k, []); nodes.get(k).push(p); }
-    lab.innerHTML = f.rooms.map(r => `<g><text class="cv-rn">${esc(r.name)}</text><text class="cv-rm" y="15">${r.m2 >= 0.05 ? r.m2.toFixed(1) + ' m²' : ''}</text></g>`).join('');
-    f.rooms.forEach((r, j) => { const g = lab.children[j]; labels.push({ g, a: g.firstChild, b: g.lastChild, box: r.box, m2: r.m2, w: Math.max(r.name.length * 7.4, 40) }); }); labels.sort((a, b) => b.m2 - a.m2);
+    lab.innerHTML = f.rooms.map(() => '<g></g>').join('');
+    f.rooms.forEach((r, j) => { const size = r.m2 >= 0.05 ? r.m2.toFixed(1) + ' m²' : '', cut = r.name.lastIndexOf(' '), two = cut > 0 ? [r.name.slice(0, cut), r.name.slice(cut + 1)] : null;   // the number on its own line when the name is too wide
+      const way = lines => ({ lines, w: Math.max(...lines.map(t => t.length)) * 7.4 }), ways = [size && [r.name, size], two && size && [...two, size], [r.name], two].filter(Boolean).map(way);
+      labels.push({ g: lab.children[j], box: r.box, m2: r.m2, size, runs: runsOf(r), ways }); }); labels.sort((a, b) => b.m2 - a.m2);
     svg.setAttribute('aria-label', `Floor plan of ${f.name}. Arrow keys move, plus and minus zoom, 0 shows the whole floor.`);
     for (const b of levels.querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.floor === i);
     if (levels.querySelector('select')) levels.querySelector('select').value = i; }
