@@ -103,18 +103,7 @@ function slice(P, h) {                                      // triangles crossin
     for (let j = 0; j < 3; j++) { const a = i + j * 3, b = i + (j + 1) % 3 * 3, u = P[a + 2] - h, v = P[b + 2] - h; if (u < 0 !== v < 0) { const t = u / (u - v); c.push(pt(P[a] + (P[b] - P[a]) * t, P[a + 1] + (P[b + 1] - P[a + 1]) * t)); } }
     if (c.length === 2 && Math.hypot(c[0][0] - c[1][0], c[0][1] - c[1][1]) > 1e-5) segs.push(c);
   }
-  return join(close(segs));
-}
-// Some files leave out the faces where two elements touch, so an outline can miss a side. The loose ends are joined in pairs, nearest first.
-// A gap over a metre is only joined when the whole shape lies along it: across a curve, the line would run through the room.
-function close(segs) {
-  const met = new Set(), ends = []; for (const s of segs) for (const p of s) { const k = Math.round(p[0] * 2000) + ',' + Math.round(p[1] * 2000); if (!met.delete(k)) met.add(k); }
-  if (!met.size || segs.length > 3000) return segs;
-  for (const s of segs) for (const p of s) { const e = ends.find(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1]) < 1e-3); if (e) { e.n++; p[0] = e.p[0]; p[1] = e.p[1]; } else ends.push({ p, n: 1 }); }
-  const loose = ends.filter(e => e.n & 1); if (!loose.length || loose.length > 400) return segs;
-  const pairs = []; loose.forEach((a, i) => { for (let j = i + 1; j < loose.length; j++) pairs.push([Math.hypot(a.p[0] - loose[j].p[0], a.p[1] - loose[j].p[1]), a, loose[j]]); });
-  for (const [d, a, b] of pairs.sort((x, y) => x[0] - y[0])) if (!a.done && !b.done && (d < 1 || ends.every(e => Math.abs((e.p[0] - a.p[0]) * (b.p[1] - a.p[1]) - (e.p[1] - a.p[1]) * (b.p[0] - a.p[0])) < d))) { a.done = b.done = true; segs.push([a.p.slice(), b.p.slice()]); }
-  return segs;
+  return join(segs);                                       // only lines the file has: a side it leaves out stays open
 }
 function join(segs) {
   const q = p => Math.round(p[0] * 2000) + ',' + Math.round(p[1] * 2000), at = new Map(), used = new Uint8Array(segs.length), out = [];
