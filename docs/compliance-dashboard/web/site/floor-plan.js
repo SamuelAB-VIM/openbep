@@ -61,7 +61,7 @@ async function build({ read, key, only, renamed, maxBytes }) {
       if (stair) { if (home) { const d = treads(P); if (d) f.shapes.push({ k, c, kind: 'above', d, box: boxOf(P) }); } continue; }
       if (lo < h && hi > h) {
         const loops = slice(P, h); if (!loops.length) continue;
-        if (/^rooms$/i.test(c)) { const big = loops.slice().sort((p, q) => Math.abs(area(q)) - Math.abs(area(p)))[0]; f.rooms.push({ k, name: names[k] || '', d: path(loops), m2: Math.abs(loops.reduce((s, l) => s + area(l), 0)), box: boxOf2(big) }); }
+        if (/^rooms$/i.test(c)) { const big = loops.slice().sort((p, q) => Math.abs(area(q)) - Math.abs(area(p)))[0]; f.rooms.push({ k, name: names[k] || '', d: path(loops), m2: floorArea(loops), box: boxOf2(big) }); }
         else f.shapes.push({ k, c, kind: 'cut', d: path(loops), box: boxOf2(loops.flat()) });
       } else if (home && !FLAT.test(c)) {                   // not cut, but in this storey: its footprint, dashed when it is over the cut
         const run = /^(walls|wall sweeps|fascias?|gutters?|slab edges)$/i.test(c) ? path(slice(P, mid + 1e-4)) : /^(railings|top rails|handrails)$/i.test(c) ? treads(P) : '', l = hull(P), bx = boxOf2(l);   // long things that may turn: their own outline, not the shape stretched around them
@@ -70,6 +70,10 @@ async function build({ read, key, only, renamed, maxBytes }) {
     }
     if (n % 2000 === 1999) await new Promise(r => setTimeout(r));
   }
+  // the area the model gives a room (square feet) is the one to show: a room cut near its top can be smaller there. Another unit would show in every room.
+  const rmEl = await col('Vim.Room', 'index:Vim.Element:Element', Int32Array), rmArea = await col('Vim.Room', 'double:Area', Float64Array), own_ = new Map([...rmArea].map((v, i) => [keyOf(rmEl[i]), v * FT * FT]).filter(x => x[1] > 0));
+  const cuts = floors.flatMap(f => f.rooms).filter(r => own_.has(r.k) && r.m2 > 0), off = cuts.map(r => r.m2 / own_.get(r.k)).sort((a, b) => a - b)[cuts.length >> 1];
+  if (off > .8 && off < 1.25) for (const r of cuts) r.m2 = own_.get(r.k);
   const keep = floors.filter(f => f.shapes.some(s => s.kind === 'cut') || f.rooms.length), at = {};
   keep.forEach((f, i) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const s of [...f.shapes, ...f.rooms]) { if (at[s.k] === undefined) at[s.k] = i; x0 = Math.min(x0, s.box[0]); y0 = Math.min(y0, s.box[1]); x1 = Math.max(x1, s.box[0] + s.box[2]); y1 = Math.max(y1, s.box[1] + s.box[3]); }
@@ -94,6 +98,9 @@ async function build({ read, key, only, renamed, maxBytes }) {
 /* ---------- geometry. Everything returned is in metres with y flipped, ready for SVG. */
 const pt = (x, y) => [x * FT, -y * FT];
 const area = l => { let s = 0; for (let i = 0; i < l.length; i++) { const p = l[i], q = l[(i + 1) % l.length]; s += p[0] * q[1] - q[0] * p[1]; } return s / 2; };
+// holes count off, whichever way round their lines run
+const within = (p, l) => { let odd = false; l.forEach((a, i) => { const b = l[(i + 1) % l.length]; if (a[1] < p[1] !== b[1] < p[1] && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) odd = !odd; }); return odd; };
+const floorArea = loops => Math.abs(loops.reduce((s, l, i) => { const p = [(l[0][0] + l[1][0]) / 2, (l[0][1] + l[1][1]) / 2]; return s + (loops.filter((o, j) => j !== i && within(p, o)).length % 2 ? -1 : 1) * Math.abs(area(l)); }, 0));
 const path = loops => loops.map(l => 'M' + (l.open ? [...l, ...l.slice(1, -1).reverse()] : l).map(p => p[0].toFixed(3) + ' ' + p[1].toFixed(3)).join('L') + 'Z').join('');   // an open line goes back over itself, so nothing is filled
 function boxOf2(l) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const p of l) { a = Math.min(a, p[0]); b = Math.min(b, p[1]); c = Math.max(c, p[0]); d = Math.max(d, p[1]); } return [a, b, c - a, d - b]; }
 const boxOf = P => { const l = []; for (let i = 0; i < P.length; i += 3) l.push(pt(P[i], P[i + 1])); return boxOf2(l); };

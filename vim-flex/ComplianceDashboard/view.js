@@ -22,7 +22,8 @@
 //     start: { mode: 'bep' | 'code' },        optional. Tab to open on.
 //     changed(state),                         optional. Called after each draw with { mode, ms, by, el, pick }.
 //     The page may also hold #history (host.els.history): the versions of the model, as a chart to step through. Left empty without D.versions.
-//     levelsNote: boolean,                    optional. true: the Level list and the code tab say which levels are used (D.organized). VIM Flex sets it.
+//     select(el, { value, onChange }) -> { setOptions([{ id, label }]), setValue(id) }   optional. A host whose browser cannot open a native list draws its own.
+//     levelsNote: boolean, or function(D) -> its text,                    optional. true: the Level list and the code tab say which levels are used (D.organized). VIM Flex sets it.
 //     today: 'YYYY-MM-DD',                    optional. Overrides the clock (D.today does the same).
 //   }
 //
@@ -95,7 +96,7 @@ function mount(host) {
   let D = null, late = [], E = new Map(), byId = new Map(), mode = host.start && host.start.mode === 'code' ? 'code' : 'bep', ms = 0, by = 'next', status = 'missing-info';
   let pick = null, open = null, el = null, factOpen = '', limit = 20, frameKey = '', today = 0, copies = new Map(), focusNext = '', types = new Set();
   let base = null, vi = 0, now = 0, inPlace = false, series = null, playing = 0, diffs = [], codeAt = [], changed = '';      // base: what setData gave; D: the version on screen
-  const plan = makePlan(U.plan, id => api.select(id), k => nameOf(k));
+  const plan = makePlan(U.plan, id => api.select(id), k => nameOf(k), host.select);
 
   /* ---------- data */
   const S = i => D.strings[i] || '', P = x => D.reqs[x[0]].param || D.reqs[x[0]].label;
@@ -199,7 +200,9 @@ function mount(host) {
     const at = i => dayNum(V[i].exported), due = dayNum(m.date) - at(vi); let j = vi; while (j > 0 && at(vi) - at(j - 1) <= 28) j--; const span_ = at(vi) - at(j); if (due <= 0 || span_ < 7 || of(j) == null) return '';
     const then = Math.max(0, Math.min(100, of(vi) + (of(vi) - of(j)) / span_ * due));
     return `<p class="cv-lead">At the pace of the last four weeks, ${then - of(vi) < .5 ? 'the share does not move before the milestone' : then >= m.target ? `it reaches ${m.target}&nbsp;% before the milestone` : `it reaches ${pct(then, 100)}&nbsp;% by the milestone, not ${m.target}&nbsp;%`}.</p>`; }
-  function toVersion(i) { if (i === vi) return; use(i); if (pick && (pick.diff || pick.part)) pick = null; changed = ''; if (el != null && !E.has(el) && !byId.has(el)) el = null; const n = tallyCode(); if (!n[status]) { status = RANK.find(k => n[k]) || status; open = null; } draw(); }
+  // the elements of a rule are other ones in another version or at another milestone
+  function sameRule() { if (!pick || pick.rule == null) return; const i = M().rules.findIndex(r => r.label === pick.name); pick = i < 0 ? null : { ids: new Set(M().rules[i].ids), rule: i, name: pick.name }; }
+  function toVersion(i) { if (i === vi) return; use(i); sameRule(); if (pick && (pick.diff || pick.part)) pick = null; changed = ''; if (el != null && !E.has(el) && !byId.has(el)) el = null; const n = tallyCode(); if (!n[status]) { status = RANK.find(k => n[k]) || status; open = null; } draw(); }
   function stop() { clearInterval(playing); playing = 0; }
   function play() { if (playing) { stop(); return hist(); } if (!isOld()) toVersion(0); playing = setInterval(() => { if (!isOld()) { stop(); return hist(); } toVersion(vi + 1); if (!isOld()) { stop(); hist(); } }, 1100); hist(); }
   const sd = d => new Date(String(d).slice(0, 10) + 'T12:00').toLocaleDateString('en-CA', { day: 'numeric', month: 'short' });
@@ -317,9 +320,9 @@ function mount(host) {
     return (over.length ? `<h3>${mark('late', 'late')} Late on ${many(over.length, 'element')}</h3>` + rows(over, 'late') : '') + (miss.length ? `<h3>${mark('ring', 'far')} Missing on ${many(miss.length, 'element')}</h3>` + rows(miss, 'miss') : '') + (ok.length ? `<h3>${mark('full', 'met')} Filled on ${many(ok.length, 'element')}</h3>` + rows(ok, 'ok') : ''); }
 
   /* ---------- tabs */
-  function tabs() { const m = M(), n = tallyCode(), off = D.code.skipped, all = Object.values(n).reduce((a, b) => a + b, 0), s = short(m.met, m.required, m.target);
+  function tabs() { const m = M(), n = tallyCode(), off = D.codeCount ? !Object.keys(D.codeCount).length : D.code.skipped, all = Object.values(n).reduce((a, b) => a + b, 0), s = short(m.met, m.required, m.target);
     U.tabs.innerHTML = `<button type="button" role="tab" data-mode="bep" aria-selected="${mode === 'bep'}"><span class="cv-lab">BIM Execution Plan</span><strong>${m.required ? pct(m.met, m.required) + '&nbsp;%' : 'None'}</strong><small>${m.required ? 'of ' + fmt(m.required) + ' values asked for at ' + esc(m.name) + (lateAt(ms).n ? `<b class="cv-late cv-block">${mark('late', 'late')}${many(lateAt(ms).n, 'value')} late</b>` : '') : 'Nothing is required at this milestone'}</small>${m.required ? bar(m.met, m.required, m.target, !metAll(ms)) : ''}</button>
-    <button type="button" role="tab" data-mode="code" aria-selected="${mode === 'code'}"><span class="cv-lab">Building code</span>${off ? '<strong>Not run</strong><small>Model over the size limit</small>' : `<strong>${n.fail ? mark('cross', 'fail') + fmt(n.fail) + ' failed' : n['missing-info'] ? fmt(n['missing-info']) + ' undecided' : 'None failed'}</strong><small>${n.fail || !n['missing-info'] ? `${fmt(n['missing-info'] || 0)} of ${fmt(all)} checks need information first` : `of ${fmt(all)} checks, for lack of information. None failed so far`}</small><i class="cv-stack" aria-hidden="true">${RANK.map(k => n[k] ? `<i class="cv-b-${STATUS[k][0]}" style="flex:${n[k]}"></i>` : '').join('')}</i>`}</button>`; }
+    <button type="button" role="tab" data-mode="code" aria-selected="${mode === 'code'}"><span class="cv-lab">Building code</span>${off ? '<strong>Not run</strong><small>' + (D.codeCount ? 'Not checked in this version' : 'Model over the size limit') + '</small>' : `<strong>${n.fail ? mark('cross', 'fail') + fmt(n.fail) + ' failed' : n['missing-info'] ? fmt(n['missing-info']) + ' undecided' : 'None failed'}</strong><small>${n.fail || !n['missing-info'] ? `${fmt(n['missing-info'] || 0)} of ${fmt(all)} checks need information first` : `of ${fmt(all)} checks, for lack of information. None failed so far`}</small><i class="cv-stack" aria-hidden="true">${RANK.map(k => n[k] ? `<i class="cv-b-${STATUS[k][0]}" style="flex:${n[k]}"></i>` : '').join('')}</i>`}</button>`; }
 
   /* ---------- BIM Execution Plan panel */
   function overview() { const m = M(), t = m.target, s = short(m.met, m.required, t), P_ = agg('param'), [list, sum] = shortest(P_, s || Infinity);
@@ -340,7 +343,7 @@ function mount(host) {
     cats.sort((a, b) => b.cells[ms][1] - a.cells[ms][1] || (a.c < b.c ? -1 : 1));
     return `<p class="cv-lead">One row per category, one column per milestone: the share filled today and the LOD asked for. The tick is the target.</p><div class="cv-matrix" style="--n:${D.milestones.length}"><span class="cv-h"></span>${D.milestones.map((m, i) => `<button type="button" class="cv-h" data-ms="${i}" aria-pressed="${i === ms}">${esc(m.name.replace(/ design| information/, '').replace('Preliminary', 'Prelim.'))}</button>`).join('')}
     ${cats.map(({ c, cells }) => `<span class="cv-n">${esc(c)}</span>` + cells.map(([a, b, z], i) => { const m = D.milestones[i], ok = b && !z && tone(a, b, m.target) === 'met', hot = z && (i === ms || dayNum(m.date || '9999-01-01') < today);
-      return b ? `<button type="button" class="cv-cell${i === ms ? ' cv-on' : ''}" data-ms="${i}" data-pick="${esc(c)}" data-kind="category" aria-label="${esc(c)}, ${esc(m.name)}, LOD ${lodOf(m, c)}, ${pct(a, b)} % filled, ${z ? z + ' late' : ok ? 'target met' : 'under the ' + m.target + ' % target'}"><b>${hot ? mark('late', 'late') : ok ? mark('full', 'met') : ''}<span>${Math.floor(100 * a / b)}&nbsp;%</span></b><small>LOD ${lodOf(m, c)}</small>${bar(a, b, m.target, !!z)}</button>` : `<span class="cv-cell cv-void${i === ms ? ' cv-on' : ''}" aria-label="${esc(c)}, ${esc(m.name)}: nothing required">none</span>`; }).join('')).join('')}</div>`; }
+      return b ? `<button type="button" class="cv-cell${i === ms ? ' cv-on' : ''}" data-ms="${i}" data-pick="${esc(c)}" data-kind="category" aria-label="${esc(c)}, ${esc(m.name)}, LOD ${lodOf(m, c)}, ${pct(a, b)} % filled, ${z ? z + ' late' : ok ? 'target met' : 'under the ' + m.target + ' % target'}"><b>${hot ? mark('late', 'late') : ok ? mark('full', 'met') : ''}<span>${pct(a, b)}&nbsp;%</span></b><small>LOD ${lodOf(m, c)}</small>${bar(a, b, m.target, !!z)}</button>` : `<span class="cv-cell cv-void${i === ms ? ' cv-on' : ''}" aria-label="${esc(c)}, ${esc(m.name)}: nothing required">none</span>`; }).join('')).join('')}</div>`; }
   // Levels as the building stacks them, firms across: who is behind on which floor.
   function section() { const m = M(), t = m.target, F = firms(), L = agg('level').sort((a, b) => floorIndex(b.k) - floorIndex(a.k)), sum = new Map();
     for (const [id, e] of E) { const f = firmOf(e); if (!f) continue; const k = S(e[4]) + '|' + f.code; let c = sum.get(k); if (!c) sum.set(k, c = [0, 0, 0]); c[2] += lateOn(id); for (const x of rowsOf(id)) { c[1]++; if (x[1] === 1) c[0]++; } }
@@ -389,7 +392,7 @@ function mount(host) {
 
   /* ---------- building code panel */
   function codePanel() { const title = `<h2>National Building Code of Canada 2020, Part 9</h2>`;
-    if (D.code.skipped) return title + `<p class="cv-empty">${esc(D.code.skipped)}</p>`;
+    if (D.code.skipped && !D.codeCount) return title + `<p class="cv-empty">${esc(D.code.skipped)}</p>`;
     const n = tallyCode(), c = STATUS[status];
     if (D.codeCount) return title + `<p class="cv-kick">In the version of ${day(D.exported.slice(0, 10))}</p>` + (Object.keys(n).length ? RANK.filter(k => n[k]).map(k => `<div class="cv-row">${mark(STATUS[k][2], STATUS[k][0])}<span class="cv-t">${STATUS[k][1]}</span><span class="cv-v">${fmt(n[k])}</span></div>`).join('') : '<p class="cv-empty">The code check was not run on this version.</p>') + `<p class="cv-empty">Only the counts are kept for an earlier version. The latest one lists every check.</p><p><button type="button" class="cv-btn" data-latest>Go to the latest version</button></p>`;
     let h = title + `<p class="cv-kick">${isOld() ? `In the version of ${day(D.exported.slice(0, 10))}` : `Houses and small buildings. ${esc(D.code.place || 'No local changes applied')}`}.</p>
@@ -455,7 +458,7 @@ function mount(host) {
     try { host.look(L); } catch (x) { console.error(x); }
     plan.paint(L);
   }
-  function legend(n) { const t = M().target, off = el != null && !inPlace || mode === 'code' && (D.code.skipped || D.codeCount) || mode === 'bep' && !M().required; let rows;
+  function legend(n) { const t = M().target, off = el != null && !inPlace || mode === 'code' && !!(D.code.skipped || D.codeCount) || mode === 'bep' && !M().required; let rows;
     if (U.scope) { const txt = el != null ? [nameOf(el) || 'Element', idText(el)].filter(Boolean).join(', ') : pick ? pick.name || (pick.param ? (labelOf(pick.param) || pick.param) + ' in ' : '') + pickTitle(pick) : '';
       U.scope.hidden = !pick && el == null; U.scope.classList.toggle('cv-only-el', el != null && inPlace && !pick); U.scope.innerHTML = `<span id="scopeText">${esc(txt)}</span><button type="button" id="clear" data-clear${el != null && inPlace ? '="el"' : ''}>${el != null && inPlace ? 'Clear the selection' : 'Show the whole building'}</button>`; }
     if (!U.legend) return; U.legend.hidden = !!off; if (off) return;
@@ -483,7 +486,7 @@ function mount(host) {
     stop();
     if (d.v != null || d.step || d.latest != null) { toVersion(d.v != null ? +d.v : d.step ? vi + +d.step : versions().length - 1); hist(); const f = document.querySelector(d.step ? `${here} [data-step="${d.step}"]:not(:disabled), ${here} [data-play]` : d.v != null ? `${here} [data-v="${vi}"]` : `${idOfEl(U.tabs)} [aria-selected="true"]`); if (f) f.focus({ preventScroll: true }); return; }
     if (d.mode) { if (d.mode !== mode) { mode = d.mode; pick = null; } focusNext = `${here} [data-mode="${mode}"]`; }
-    else if (d.ms != null) { ms = +d.ms; el = null; if (mode !== 'bep') { mode = 'bep'; pick = null; } if (d.kind) { pick = { kind: d.kind, key: d.pick }; limit = 20; focusNext = `${idOfEl(U.panel)} [data-back]`; } else { top = false; focusNext = `${here} [data-ms="${ms}"]`; } }
+    else if (d.ms != null) { ms = +d.ms; el = null; sameRule(); if (mode !== 'bep') { mode = 'bep'; pick = null; } if (d.kind) { pick = { kind: d.kind, key: d.pick }; limit = 20; focusNext = `${idOfEl(U.panel)} [data-back]`; } else { top = false; focusNext = `${here} [data-ms="${ms}"]`; } }
     else if (d.fact) { const f = facts().find(f => f.k === d.fact), same = factOpen === f.k; el = null; pick = (factOpen = same ? '' : f.k) === '' || !f.ids.size ? null : { part: 'fact:' + f.k, name: f.t, ids: f.ids }; top = false; focusNext = `${here} [data-fact="${d.fact}"]`; }
     else if (d.elms != null) { ms = +d.elms; top = false; focusNext = `${here} [data-elms="${ms}"]`; }
     else if (d.by) { by = d.by; pick = null; limit = 20; top = t.classList.contains('cv-more'); focusNext = `${here} [data-by="${by}"]`; }
@@ -538,10 +541,11 @@ function mount(host) {
 }
 
 /* ---------- the floor plan: one SVG per level, cut from the model. Same states and the same selection as 3D. */
-function makePlan(box, onPick, nameOf) {
+function makePlan(box, onPick, nameOf, pickLevel) {
   if (!box) return { set() {}, paint() {} };
   const NS = 'http://www.w3.org/2000/svg';
-  let P, fi = 0, tf = { x: 0, y: 0, s: 1 }, nodes = new Map(), keys = [], last = null, moved = false, anim = 0, labels = [], over = false;
+  let P, fi = 0, tf = { x: 0, y: 0, s: 1 }, nodes = new Map(), keys = [], last = null, moved = false, anim = 0, labels = [], over = false, picker = null;
+  const onLevel = i => { if (!P || i === fi) return; floor(i); fit(false); if (last) paint(Object.assign({}, last, { frame: false })); };
   box.classList.add('cv-plan');
   box.innerHTML = `<div class="cv-pbar"><div class="cv-levels" role="group" aria-label="Level"></div></div>
   <div class="cv-pview"><svg class="cv-svg" tabindex="0" role="application" xmlns="${NS}"><defs>${STATES.map(k => `<pattern id="cv-h-${k}" width="7" height="7" patternUnits="userSpaceOnUse"><path class="cv-hl cv-st-${k}" d="M0 0V7"/></pattern>`).join('')}</defs><g class="cv-world"></g><g class="cv-labels"></g></svg><div class="cv-scale" aria-hidden="true"><i></i><span></span></div><p class="cv-pmsg"></p><div class="cv-tools"><button type="button" class="cv-over-btn" data-over aria-pressed="false" title="Ducts, pipes, beams, lights and alarms above the cut">Overhead</button><div class="cv-zoom" role="group" aria-label="Zoom"><button type="button" data-zoom="-1" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-zoom="1" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-zoom="0" title="Show the whole floor">Fit</button></div></div></div>
@@ -588,7 +592,7 @@ function makePlan(box, onPick, nameOf) {
       labels.push({ g: lab.children[j], box: r.box, m2: r.m2, size, runs: runsOf(r), ways }); }); labels.sort((a, b) => b.m2 - a.m2);
     svg.setAttribute('aria-label', `Floor plan of ${f.name}. Arrow keys move, plus and minus zoom, 0 shows the whole floor.`);
     for (const b of levels.querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.floor === i);
-    if (levels.querySelector('select')) levels.querySelector('select').value = i; }
+    if (picker) picker.setValue(String(i)); else if (levels.querySelector('select')) levels.querySelector('select').value = i; }
   // What hangs above the cut would bury the rooms, so it waits behind a button. A list that holds any of it shows it.
   function showOver() { const need = last && !last.whole && P.floors[fi].shapes.some(s => (s.kind === 'over' || s.dot) && last.shown.includes(s.k)), b = $('.cv-over-btn');
     b.hidden = !P.floors[fi].shapes.some(s => s.kind === 'over' || s.dot); b.setAttribute('aria-pressed', over || !!need); b.disabled = !!need; svg.classList.toggle('cv-noover', !over && !need); svg.classList.toggle('cv-only', !!need && !over); }
@@ -597,11 +601,13 @@ function makePlan(box, onPick, nameOf) {
     return a === Infinity ? null : [a, b, c - a, d - b]; }
   function counts(L) { const n = keys.map(() => 0); if (L && !L.whole) for (const id of L.shown) keys.forEach((s, i) => { if (s.has(id)) n[i]++; }); return n; }
   function levelBar(L) { const n = counts(L), F = P.floors;
-    if (F.length > 8) { levels.innerHTML = `<label>Level <select>${F.map((f, i) => `<option value="${i}"${i === fi ? ' selected' : ''}>${esc(f.name)}${L && !L.whole ? ' (' + n[i] + ')' : ''}</option>`).join('')}</select></label>`; return; }
+    if (F.length > 8 && pickLevel) { if (!picker) { levels.innerHTML = '<span>Level</span><span></span>'; picker = pickLevel(levels.lastChild, { value: String(fi), onChange: v => onLevel(+v) }); }
+      picker.setOptions(F.map((f, i) => ({ id: String(i), label: f.name + (L && !L.whole ? ' (' + n[i] + ')' : '') }))); picker.setValue(String(fi)); return; }
+    picker = null; if (F.length > 8) { levels.innerHTML = `<label>Level <select>${F.map((f, i) => `<option value="${i}"${i === fi ? ' selected' : ''}>${esc(f.name)}${L && !L.whole ? ' (' + n[i] + ')' : ''}</option>`).join('')}</select></label>`; return; }
     levels.innerHTML = F.map((f, i) => [f, i]).reverse().map(([f, i]) => `<button type="button" data-floor="${i}" aria-pressed="${i === fi}">${esc(f.name)}${L && !L.whole ? ` <b${n[i] ? '' : ' class="cv-zero"'}>${n[i]}</b>` : ''}</button>`).join(''); }
 
   function set(p, reset) { P = p && p.floors && p.floors.length ? p : null; note.textContent = ''; if (reset) last = null;
-    if (!P) { world.innerHTML = lab.innerHTML = levels.innerHTML = ''; nodes = new Map(); labels = [];
+    if (!P) { picker = null; world.innerHTML = lab.innerHTML = levels.innerHTML = ''; nodes = new Map(); labels = [];
       say(p === undefined ? 'Cutting the floor plans from the model.' : !p ? 'No floor plan to show.' : p.tooBig ? 'This model is too large to cut floor plans from on this page.' : p.error ? 'The floor plans could not be cut from this model.' : 'No level of this model cuts through a wall or a room, so there is no floor plan.'); return; }
     say(''); keys = P.floors.map(f => new Set(f.shapes.concat(f.rooms).map(s => s.k)));
     const up = f => (f.height ?? f.z) >= -.01, rooms = P.floors.findIndex(f => up(f) && f.rooms.length), ground = rooms >= 0 ? rooms : P.floors.findIndex(up); floor(ground < 0 ? 0 : ground); levelBar(last); fit(false); if (last) paint(Object.assign({}, last, { frame: true })); }
@@ -626,7 +632,7 @@ function makePlan(box, onPick, nameOf) {
   const pts = new Map(); let drag = null, pinch = 0;
   const local = ev => { const r = svg.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
   svg.addEventListener('pointerdown', ev => { if (!P) return; pts.set(ev.pointerId, local(ev)); svg.setPointerCapture(ev.pointerId); drag = { at: local(ev), far: false, k: ev.target.closest && ev.target.closest('[data-k]') }; pinch = 0; });
-  svg.addEventListener('pointermove', ev => { if (!pts.has(ev.pointerId) || !P) return; const p = local(ev), o = pts.get(ev.pointerId); pts.set(ev.pointerId, p);
+  svg.addEventListener('pointermove', ev => { if (!pts.has(ev.pointerId) || !P) return; if (ev.pointerType === 'mouse' && !ev.buttons) return up(ev); const p = local(ev), o = pts.get(ev.pointerId); pts.set(ev.pointerId, p);
     if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; if (drag) drag.far = true; return; }
     if (drag && !drag.far && Math.hypot(p[0] - drag.at[0], p[1] - drag.at[1]) > 4) drag.far = true;
     if (drag && drag.far) { cancelAnimationFrame(anim); tf = { s: tf.s, x: tf.x + p[0] - o[0], y: tf.y + p[1] - o[1] }; moved = true; apply(); svg.classList.add('cv-grab'); } });
@@ -640,7 +646,7 @@ function makePlan(box, onPick, nameOf) {
     if (t.dataset.over != null) { over = !over; showOver(); }
     else if (t.dataset.floor != null) { floor(+t.dataset.floor); fit(false); if (last) paint(Object.assign({}, last, { frame: false })); const b = levels.querySelector(`[data-floor="${fi}"]`); if (b) b.focus(); }
     else if (t.dataset.zoom === '0') fit(true); else if (t.dataset.zoom) zoomAt(t.dataset.zoom > 0 ? 1.4 : 1 / 1.4, W / 2, H / 2); });
-  levels.addEventListener('change', ev => { if (ev.target.tagName === 'SELECT' && P) { floor(+ev.target.value); fit(false); if (last) paint(Object.assign({}, last, { frame: false })); } });
+  levels.addEventListener('change', ev => { if (ev.target.tagName === 'SELECT') onLevel(+ev.target.value); });
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (P && !moved) fit(false); else if (P) apply(); }).observe(view);
   return { set, paint };
 }

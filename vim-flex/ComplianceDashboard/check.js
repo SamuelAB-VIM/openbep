@@ -25,6 +25,7 @@ export async function check({ F, O, W, q, path, fileName, say }) {
   const exported = await exportedOn(links.read);
   const levels = T.level.filter((l) => T.element[l.elementIndex]).map((l) => ({ index: l.index, element: l.elementIndex, name: T.element[l.elementIndex].name || "", z: l.stands, doc: docOf(T.element[l.elementIndex]) }));
   const org = window.OrganizedLevels.apply(O, levels, T.element.map((e) => ({ index: e.index, id: val(e.revitId), doc: docOf(e), level: e.levelIndex })));
+  if (O && !org.matched) throw Object.assign(plain("This organized levels file was made for another model: none of its elements are in this one. The model's own levels are used."), { levels: true });
   for (const [e, name] of org.names) T.element[e].name = name;
   const floors = org.floors.map((name) => ({ name }));
   for (const e of T.element) if (org.levelOf.has(e.index)) e.levelIndex = org.levelOf.get(e.index);

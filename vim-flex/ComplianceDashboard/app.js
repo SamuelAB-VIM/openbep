@@ -28,7 +28,7 @@ async function look(L){const j=++job,by=new Map(),hidden=[...L.gone||[]].filter(
     if(!L.frame) return;                                                      // a click in 3D or on the plan moves nothing
     if(L.whole) await VimFlex.scene.camera.frame(at);else if(shown.length) await VimFlex.scene.camera.frameElements(shown,at)
   }catch(x){note('The 3D view could not follow this selection.','warn');console.error(x)}}
-const view=window.ComplianceView.mount({look:L=>void look(L),idOf:i=>D&&D.rev[i]?String(D.rev[i]):'',levelsNote:true,changed:()=>verbar()});
+const view=window.ComplianceView.mount({select:(el,o)=>DS.createSelect(el,o),look:L=>void look(L),idOf:i=>D&&D.rev[i]?String(D.rev[i]):'',levelsNote:true,changed:()=>verbar()});
 VimFlex.scene.selection.onPick(e=>{if(!D||e.viewportId&&e.viewportId!==VP||e.element==null) return;view.select(e.element)});
 VimFlex.scene.selection.onPickMiss(()=>{if(D) view.select(null)});
 
@@ -42,8 +42,8 @@ function verbar(){const v=D&&view.state().version,old=v&&v.i<v.n-1;$('#verbar').
   $('#verText').textContent=adding||verNote||(stale.length?`${stale.length===1?stale[0].file+' was':stale.length+' earlier versions were'} checked with another plan, levels or firms.`:'')}
 async function showVersions(){const d=D;let r;try{r=await History.attach(d,await settings())}catch(x){console.error(x);verNote='The earlier versions could not be read.';r={stale:[]}}
   if(d!==D) return false;stale=r.stale;if(!layout.userResized('strip')) layout.setSize('strip',d.versions?460:330);return true}
-async function addFiles(files,failed){const j=run,d=D;verNote='';let file='';
-  try{for(const p of files){file=p;await History.add({path:p,open:model,D:d,settings:await settings(),check:a=>check({F,O,W,...a}),say:t=>{if(j===run){adding=t;verbar()}}});if(j!==run) return}}
+async function addFiles(files,failed){const j=run,d=D,with_={F,O,W},set=await settings();verNote='';let file='';
+  try{for(const p of files){file=p;await History.add({path:p,open:model,D:d,settings:set,check:a=>check({...with_,...a}),say:t=>{if(j===run){adding=t;verbar()}}});if(j!==run) return}}
   catch(x){if(j!==run) return;verNote=x&&x.plain?x.message:failed(String(file).split(/[\\/]/).pop());console.error(x)}
   finally{adding='';verbar()}
   if(j===run&&await showVersions()){const p=plans;view.setData(d);if(p) view.setPlans(p);verbar()}}
@@ -80,7 +80,7 @@ async function runCheck(){if(!F||!model) return idle();const j=++run;reset();not
     D=d;if(!await showVersions()||j!==run) return;busy('');view.setData(D);verbar();window.__compliance={D,ms:Math.round(performance.now()-t0)};
     // the floor plans are cut from the same file while the results are already on screen
     window.FloorPlan.build({read:d.links.read,key:'index',only:O?d.floors.map(f=>f.name):null,renamed:O&&d.organized.renamed}).then(p=>p,x=>{console.error(x);return{error:true,floors:[]}}).then(p=>{if(j!==run) return;view.setPlans(plans=p);layout.setCollapsed('plan',!!p.tooBig);if(p.tooBig&&$('#note').hidden) note('This model is too large for floor plans.')});
-  }catch(x){if(j!==run) return;reset();busy('');note(x&&x.plain?x.message:'This model could not be checked against the plan.','bad');console.error(x)}}
+  }catch(x){if(j!==run) return;if(x&&x.levels&&O){O=null;History.keepFiles({F,O,W,model});const p=runCheck(),k=run;await p;if(run===k) note(x.message,'warn');return}reset();busy('');note(x&&x.plain?x.message:'This model could not be checked against the plan.','bad');console.error(x)}}
 Widgets.createWorkflowShell({viewport:layout.viewport,viewportId:VP,controlBar:true,
   onModelLoaded:(vp,path)=>{if(vp&&vp.id===History.ASIDE) return;const other=String(path||'')!==model;if(other) O=W=null;model=String(path||'');note('');idle();void(other?recall():runCheck())},
   onModelEmpty:()=>{run++;O=W=null;model='';reset();busyText='';note('');idle()}});
