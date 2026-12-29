@@ -523,7 +523,7 @@ function mount(host) {
       if (!D) { for (const k of ['tabs', 'panel', 'strip', 'legend', 'hist']) if (U[k]) U[k].innerHTML = ''; if (U.scope) U.scope.hidden = true; return; }
       E = new Map(D.elements.map(e => [e[0], e])); indexCode();
       const day0 = host.today || D.today || new Date().toLocaleDateString('en-CA'); today = now = dayNum(day0);
-      if (D.code.results) status = ['fail', 'missing-info', 'not-automated'].find(k => D.code.results.some(x => x.s === k)) || 'pass';
+      if (D.code.results) status = (host.codeOrder || ['fail', 'missing-info', 'not-automated']).find(k => D.code.results.some(x => x.s === k)) || 'pass';
       const nx = D.milestones.findIndex(m => m.date && dayNum(m.date) >= today); ms = nx < 0 ? D.milestones.some(m => m.date) ? D.milestones.length - 1 : 0 : nx;
       draw(); },
     setPlans(plans) { plan.set(plans); },
