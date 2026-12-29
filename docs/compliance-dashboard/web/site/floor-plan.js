@@ -1,7 +1,7 @@
 // Floor plans cut from the model's own geometry: one per level, every line and fill knows its element.
 // Reads the .vim file's bytes through `read([[offset, length], ...]) -> [Uint8Array]`, so the web page (a buffer) and
 // VIM Flex (SQL slices) run the same code. Heights and lengths in the file are feet; the plan is in metres, y up.
-// FloorPlan.build({ read, key: 'id' | 'index', only: [level names] | null, maxBytes }) -> { floors, names, at, tooBig, units }
+// FloorPlan.build({ read, key: 'id' | 'index', only: [level names] | null, renamed: { level's key: its new name }, maxBytes }) -> { floors, names, at, tooBig, units }
 // Some converters write level heights in another unit than the geometry; units is then the factor that was applied to them.
 (function (root) {
 'use strict';
@@ -19,7 +19,7 @@ async function dir(read, base) {                            // one BFAST directo
 }
 const FLAT = /^(floors|roofs|ceilings|rooms|areas|topography|toposolid|site|walls|curtain)/i;   // never drawn as seen from above
 
-async function build({ read, key, only, maxBytes }) {
+async function build({ read, key, only, renamed, maxBytes }) {
   const top = await dir(read, 0), g = await dir(read, top.geometry[0]), en = await dir(read, top.entities[0]);
   const G = n => g[Object.keys(g).find(k => k.startsWith('g3d:' + n))] || [0, 0];
   const need = ['vertex:position', 'corner:index', 'mesh:submeshoffset', 'submesh:indexoffset', 'instance:transform', 'instance:mesh', 'instance:flags'].map(G);
@@ -37,7 +37,7 @@ async function build({ read, key, only, maxBytes }) {
 
   const lvOf = await col('Vim.Element', 'index:Vim.Level:Level', Int32Array), units = levelUnits();
   // levels, lowest first, one per height
-  let levels = [...z].map((h, i) => ({ name: S(name[lvEl[i]]), z: h * units })).filter(l => l.name && (!only || only.includes(l.name))).sort((a, c) => a.z - c.z);
+  let levels = [...z].map((h, i) => ({ name: (renamed || {})[keyOf(lvEl[i])] || S(name[lvEl[i]]), z: h * units })).filter(l => l.name && (!only || only.includes(l.name))).sort((a, c) => a.z - c.z);
   levels = levels.filter((l, i) => !i || l.z - levels[i - 1].z > .01);
   const floors = levels.map((l, i) => ({ name: l.name, z: l.z, top: i + 1 < levels.length ? levels[i + 1].z : Infinity, shapes: [], rooms: [] }));
 

@@ -23,7 +23,8 @@ export async function check({ F, O, W, q, path, fileName, say }) {
   // the model's own levels, or the organized ones when the person opened that file
   const docOf = (e) => (T.bimDocument[e.bimDocumentIndex] || {}).title || "";
   const levels = T.level.filter((l) => T.element[l.elementIndex]).map((l) => ({ index: l.index, element: l.elementIndex, name: T.element[l.elementIndex].name || "", z: l.elevation, doc: docOf(T.element[l.elementIndex]) }));
-  const org = window.OrganizedLevels.apply(O, levels, T.element.map((e) => ({ index: e.index, id: val(e.revitId), doc: docOf(e) })));
+  const org = window.OrganizedLevels.apply(O, levels, T.element.map((e) => ({ index: e.index, id: val(e.revitId), doc: docOf(e), level: e.levelIndex })));
+  for (const [e, name] of org.names) T.element[e].name = name;
   const floors = org.floors.map((name) => ({ name }));
   for (const e of T.element) if (org.levelOf.has(e.index)) e.levelIndex = org.levelOf.get(e.index);
 
@@ -64,7 +65,7 @@ export async function check({ F, O, W, q, path, fileName, say }) {
   const names = {}, cats = {}, rev = {};
   const inCode = new Set((code.results || []).flatMap((r) => r.ids || [])); // a stair's runs may have no shape of their own
   for (const e of T.element) if (drawn.has(e.index) || els.has(e.index) || inCode.has(e.index)) { rev[e.index] = val(e.revitId); if (!els.has(e.index)) { names[e.index] = e.name || ""; cats[e.index] = (T.category[e.categoryIndex] || {}).name || ""; } }
-  return { tables: T, links, plan: F.plan.name, ...(W ? { firms: W.firms } : {}), organized: O ? { missing: org.missing } : null, floors, notChecked: Object.values(nc).filter((o) => Object.keys(o.n).length), reqs, strings, names, cats, rev, milestones, sets, code, linked: snaps.length,
+  return { tables: T, links, plan: F.plan.name, ...(W ? { firms: W.firms } : {}), organized: O ? { missing: org.missing, renamed: Object.fromEntries(org.names) } : null, floors, notChecked: Object.values(nc).filter((o) => Object.keys(o.n).length), reqs, strings, names, cats, rev, milestones, sets, code, linked: snaps.length,
     elements: [...els.values()].map((e) => [e.id, S(e.category), S(e.family), S(e.type), S(e.level), ...(W ? [window.OpenbepFirms.firmOf(W, e)] : [])]) };
 }
 const val = (v) => (typeof v === "bigint" ? Number(v) : v);
@@ -72,6 +73,7 @@ const val = (v) => (typeof v === "bigint" ? Number(v) : v);
 async function codeCheck(q, org, fileName, say, links) {
   say("Checking the building code"); await pause();
   const cols = await readCodeColumns(q, window.OBCFlex, links);
+  for (const [e, name] of org.names) cols.elName[e] = name;
   cols.elLevel = cols.elLevel.map((l, e) => (org.levelOf.has(e) ? org.levelOf.get(e) : l));
   cols.pEl.forEach((e, i) => { if (org.dropped.has(e) && cols.dName[cols.pDesc[i]] === "Building Story") cols.pVal[i] = "0|No"; });
   const o = await window.OBCFlex.run(cols, fileName, { OBCVim: window.OBCVim, OBCEngine: window.OBCEngine, OBCPresence: window.OBCPresence, OBCQuality: window.OBCQuality, OBCAdvice: window.OBCAdvice, labels: window.OBC_FACTS, data: window.OBC_DATA }), R = o.report;

@@ -55,7 +55,7 @@ async function runCheck(){if(!F||!model) return idle();const j=++run;reset();not
     const file=model.split(/[\\/]/).pop(),t0=performance.now(),d=await check({F,O,W,q,path:model,fileName:file,say:t=>{if(j===run) busy(t)}});if(j!==run) return;
     D=d;busy('');view.setData(D);window.__compliance={D,ms:Math.round(performance.now()-t0)};
     // the floor plans are cut from the same file while the results are already on screen
-    window.FloorPlan.build({read:d.links.read,key:'index',only:O?d.floors.map(f=>f.name):null}).then(p=>{if(j===run) view.setPlans(p)},x=>{console.error(x);if(j===run) view.setPlans({error:true,floors:[]})});
+    window.FloorPlan.build({read:d.links.read,key:'index',only:O?d.floors.map(f=>f.name):null,renamed:O&&d.organized.renamed}).then(p=>{if(j===run) view.setPlans(p)},x=>{console.error(x);if(j===run) view.setPlans({error:true,floors:[]})});
   }catch(x){if(j!==run) return;reset();busy('');note(x&&x.plain?x.message:'This model could not be checked against the plan.','bad');console.error(x)}}
 Widgets.createWorkflowShell({viewport:layout.viewport,viewportId:VP,controlBar:true,
   onModelLoaded:(vp,path)=>{if(String(path||'')!==model) O=W=null;model=String(path||'');note('');idle();void runCheck()},

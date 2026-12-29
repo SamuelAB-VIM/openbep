@@ -66,7 +66,7 @@ async function model() {
     buffer = await new Blob(parts).arrayBuffer();
   } catch (x) { say('The model could not be loaded: ' + (x && x.message || x)); $('#loadBar').remove(); view.setPlans(null); console.error(x); return; }
   // The floor plans are cut from the same bytes; they do not wait for the 3D view and do not need it.
-  window.FloorPlan.build({ read: window.FloorPlan.reader(buffer), key: 'id' }).then(p => view.setPlans(p), x => { console.error(x); view.setPlans({ error: true, floors: [] }); });
+  window.FloorPlan.build({ read: window.FloorPlan.reader(buffer), key: 'id', only: D.organized ? D.floors : null, renamed: D.organized && D.organized.renamed }).then(p => view.setPlans(p), x => { console.error(x); view.setPlans({ error: true, floors: [] }); });
   await start3d(buffer);
 }
 

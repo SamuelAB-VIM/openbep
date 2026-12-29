@@ -23,14 +23,15 @@ const W = path.join(BC, 'tools/vimflex/BuildingCodeCheck/'), V = require(W + 'vi
   // --- the model's own levels, or the organized ones when that file is given
   const O = orgFile ? JSON.parse(fs.readFileSync(orgFile)) : null; if (O && OL.problem(O)) throw new Error(OL.problem(O));
   const docs = await doc.bimDocument.getAll(), title = ((docs[0] || {}).title) || '';
-  const org = OL.apply(O, cols.lvEl.map((e, i) => ({ index: i, element: e, name: cols.elName[e], z: cols.lvElev[i], doc: title })), cols.elId.map((id, i) => ({ index: i, id: Number(id), doc: title })));
+  const org = OL.apply(O, cols.lvEl.map((e, i) => ({ index: i, element: e, name: cols.elName[e], z: cols.lvElev[i], doc: title })), cols.elId.map((id, i) => ({ index: i, id: Number(id), doc: title, level: cols.elLevel[i] })));
+  for (const [e, name] of org.names) cols.elName[e] = name;
   cols.elLevel = cols.elLevel.map((l, e) => org.levelOf.has(e) ? org.levelOf.get(e) : l);
   cols.pEl.forEach((e, i) => { if (org.dropped.has(e) && cols.dName[cols.pDesc[i]] === 'Building Story') cols.pVal[i] = '0|No'; });
 
   // --- BEP
   const F = JSON.parse(fs.readFileSync(reqFile)), tmp = path.join(OUT, 'snapshot.json');
   require('child_process').execFileSync(process.execPath, [T + 'vim_snapshot.js', vim, reqFile, 'ARCH', tmp, ...(process.env.EXPORTED ? [process.env.EXPORTED] : [])], { env: process.env });
-  const snap = JSON.parse(fs.readFileSync(tmp)); fs.unlinkSync(tmp); { const at = new Map(cols.elId.map((id, i) => [Number(id), i])); for (const e of snap.elements) { const l = org.levelOf.get(at.get(Number(e.id))); if (l !== undefined) e.level = cols.elName[cols.lvEl[l]]; } }
+  const snap = JSON.parse(fs.readFileSync(tmp)); fs.unlinkSync(tmp); { const at = new Map(cols.elId.map((id, i) => [Number(id), i])); for (const e of snap.elements) { const l = org.levelOf.get(at.get(Number(e.id))); if (l !== undefined) e.level = l < 0 ? '' : cols.elName[cols.lvEl[l]]; } }
   const nc = {};
   const strings = [''], sid = new Map([['', 0]]), S = x => { x = x == null ? '' : String(x); if (!sid.has(x)) { sid.set(x, strings.length); strings.push(x); } return sid.get(x); };
   const els = new Map(), reqs = [], rid = new Map();
@@ -83,7 +84,7 @@ const W = path.join(BC, 'tools/vimflex/BuildingCodeCheck/'), V = require(W + 'vi
   const names = {}, cats = {}; cols.fiEl.forEach(e => { const id = eid(e); if (id > 0 && !els.has(id)) { names[id] = cols.elName[e] || cols.elName[cols.ftEl[cols.fiType[cols.fiEl.indexOf(e)]]] || ''; cats[id] = cols.catName[cols.elCat[e]] || ''; } });
   const firmOf = e => FW.firmOf(FIRMS, e);
   const elements = [...els.values()].map(e => [e.id, S(e.category), S(e.family), S(e.type), S(e.level), ...(FIRMS ? [firmOf(e)] : [])]);
-  fs.writeFileSync(path.join(OUT, 'data.json'), JSON.stringify({ building, file: path.basename(vim), ...(FIRMS ? { firms: FIRMS.firms } : {}), organized: O ? { missing: org.missing } : null, floors: org.floors, notChecked: Object.values(nc).filter(o => Object.keys(o.n).length), modelBytes: b.length, plan: planName, planVersion: F.formatVersion, exported: snap.exported, revit: snap.document.revitVersion, reqs, strings, elements, names, cats, milestones, sets: sets.map(s => s.rows),
+  fs.writeFileSync(path.join(OUT, 'data.json'), JSON.stringify({ building, file: path.basename(vim), ...(FIRMS ? { firms: FIRMS.firms } : {}), organized: O ? { missing: org.missing, renamed: Object.fromEntries([...org.names].map(([e, name]) => [Number(cols.elId[e]), name])) } : null, floors: org.floors, notChecked: Object.values(nc).filter(o => Object.keys(o.n).length), modelBytes: b.length, plan: planName, planVersion: F.formatVersion, exported: snap.exported, revit: snap.document.revitVersion, reqs, strings, elements, names, cats, milestones, sets: sets.map(s => s.rows),
     code: { name: R.place.name, engine: R.engine.version, rules, results, parts, facts: fl, todo: o.advice.items, warnings: o.parsed.warnings } }));
   console.log(milestones.map(m => m.date + ' ' + JSON.stringify(m.lod)).join('\n'));
   console.log(milestones.map(m => `${m.id} ${m.met}/${m.required} set${m.set}`).join('  '), '\ncode', n, 'elements', elements.length, 'bytes', fs.statSync(path.join(OUT, 'data.json')).size);
