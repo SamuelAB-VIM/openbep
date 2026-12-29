@@ -52,7 +52,7 @@ const again=()=>addFiles(stale.map(r=>r.path),f=>f+' could not be checked again.
 async function dropVersion(){const v=view.state().version,d=D;try{await History.remove(v)}catch(x){console.error(x);verNote='This version could not be removed.';return verbar()}if(await showVersions()){const p=plans;view.setData(d);if(p) view.setPlans(p);verbar()}}
 
 /* ---------- the plan file and the model */
-let F=null,O=null,W=null,model='',run=0,plans=null;
+let F=null,O=null,W=null,model='',run=0,plans=null,picked=0;
 const note=(t,tone)=>{$('#note').textContent=t||'';$('#note').className=tone||'';$('#note').hidden=!t};
 function idle(){const ready=!!D;$('#side').hidden=!ready;$('#start').hidden=ready||!!busyText;$('#busy').hidden=!busyText;$('#busy').textContent=busyText;
   $('#startText').textContent=!model?'Open a model first.':'Make the plan in the BEP Builder. On its last step, press Requirement file (JSON). Then open that file here.';
@@ -67,12 +67,12 @@ async function usePlan(path){let text='';
   if(L&&L.format==='openbep-organized-levels'){const bad=window.OrganizedLevels.problem(L);if(bad||!F){note(bad||'Open the plan first, then the organized levels.','bad');return}O=L;History.keepFiles({F,O,W,model});await runCheck();return}
   if(L&&L.format==='openbep-firms'){const bad=window.OpenbepFirms.problem(L);if(bad||!F){note(bad||'Open the plan first, then the firms.','bad');return}W=L;History.keepFiles({F,O,W,model});await runCheck();return}
   const r=readRequirementFile(text);if(r.error){note(r.error,'bad');return}
-  F=r.F;History.keepFiles({F,O,W,model});await runCheck()}
+  picked++;F=r.F;History.keepFiles({F,O,W,model});await runCheck()}
 // Nothing of an earlier result may stay on screen: not the panel, the plan, or the colours in 3D.
 function reset(){const had=!!D;D=null;plans=null;stale=[];verNote=adding='';job++;view.setData(null);window.__compliance=null;verbar();
   if(had&&model) void(async()=>{const j=job;try{await VimFlex.scene.colors.clear(G);if(j!==job) return;if(hides){hides=false;await VimFlex.scene.visibility.set({hidden:null},{viewportId:VP,group:'compliance'});if(j!==job) return}await VimFlex.scene.selection.clear(at);if(j===job) await VimFlex.scene.visibility.showAll(at)}catch(x){console.error(x)}})()}
 // A project remembers its plan, levels and firms, so its versions can be shown when it is opened again.
-async function recall(){const m=model,k=await History.keptFiles();if(m!==model) return;if(k){F=k.F;if(History.samePath(k.model,m)){O=k.O||null;W=k.W||null}}await runCheck()}
+async function recall(){const m=model,n=picked,k=await History.keptFiles();if(m!==model||n!==picked) return;if(k){F=k.F;if(History.samePath(k.model,m)){O=k.O||null;W=k.W||null}}await runCheck()}
 async function runCheck(){if(!F||!model) return idle();const j=++run;reset();note('');busy('Reading the model');
   try{
     if(((await VimFlex.vimFiles.list())||[]).length>1) throw plain('This page checks one .vim at a time. Open a single model.');

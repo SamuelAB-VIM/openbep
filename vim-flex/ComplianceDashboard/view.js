@@ -549,13 +549,16 @@ function makePlan(box, onPick, nameOf) {
   const $ = s => box.querySelector(s), svg = $('.cv-svg'), world = $('.cv-world'), lab = $('.cv-labels'), view = $('.cv-pview'), levels = $('.cv-levels'), msg = $('.cv-pmsg'), note = $('.cv-pnote'), scale = $('.cv-scale');
   const size = () => [view.clientWidth || 1, view.clientHeight || 1];
   const say = t => { msg.textContent = t || ''; msg.hidden = !t; box.classList.toggle('cv-noplan', !!t); };
-  say('Cutting the floor plans from the model.');
+  say('No floor plan to show.');
 
   const hatch = [...svg.querySelectorAll('pattern')];
   function apply() { world.setAttribute('transform', `matrix(${tf.s} 0 0 ${tf.s} ${tf.x} ${tf.y})`);
     for (const p of hatch) p.setAttribute('patternTransform', `scale(${1 / tf.s}) rotate(45)`);
-    for (const l of labels) { const w = l.box[2] * tf.s, h = l.box[3] * tf.s, fits = w > l.w + 6 && h > 18, two = fits && h > 40; l.g.style.display = fits ? '' : 'none'; if (!fits) continue;
-      l.g.setAttribute('transform', `translate(${(l.box[0] * tf.s + tf.x + 5).toFixed(1)} ${(l.box[1] * tf.s + tf.y + 14).toFixed(1)})`); l.b.style.display = two ? '' : 'none'; }
+    // room names, largest room first: one that would cover another moves down inside its room, or waits until there is space
+    const put = []; for (const l of labels) { const w = l.box[2] * tf.s, h = l.box[3] * tf.s, two = h > 40, x = l.box[0] * tf.s + tf.x + 5, top = l.box[1] * tf.s + tf.y, tall = two ? 32 : 17; let y = null;
+      if (w > l.w + 6 && h > 18) for (const at of [0, (h - tall) / 2, h - tall - 2]) if (at >= 0 && !put.some(p => x < p[2] && x + l.w > p[0] && top + at < p[3] && top + at + tall > p[1])) { y = top + at; break; }
+      l.g.style.display = y === null ? 'none' : ''; if (y === null) continue; put.push([x, y, x + l.w, y + tall]);
+      l.g.setAttribute('transform', `translate(${x.toFixed(1)} ${(y + 14).toFixed(1)})`); l.b.style.display = two ? '' : 'none'; }
     const nice = [.5, 1, 2, 5, 10, 20, 50, 100, 200].find(m => m * tf.s >= 56) || 500; scale.firstChild.style.width = (nice * tf.s).toFixed(0) + 'px'; scale.lastChild.textContent = nice + ' m'; }
   function target(b, pad) { const [W, H] = size(), s = Math.min((W - 2 * pad) / Math.max(b[2], .01), (H - 2 * pad) / Math.max(b[3], .01)); return { s, x: (W - b[2] * s) / 2 - b[0] * s, y: (H - b[3] * s) / 2 - b[1] * s }; }
   function go(to, smooth) { cancelAnimationFrame(anim); const from = tf, calm = !smooth || matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -571,7 +574,7 @@ function makePlan(box, onPick, nameOf) {
       shapes.map(s => s.dot ? `<path class="cv-s cv-dot" data-k="${s.k}" d="M${(s.box[0] + s.box[2] / 2).toFixed(3)} ${(s.box[1] + s.box[3] / 2).toFixed(3)}l0.001 0">${tip(s)}</path>` : `<path class="cv-s cv-${s.kind}" data-k="${s.k}" d="${s.d}">${tip(s)}</path>`).join('');
     for (const p of world.children) { const k = +p.dataset.k; p._base = p.getAttribute('class'); if (!nodes.has(k)) nodes.set(k, []); nodes.get(k).push(p); }
     lab.innerHTML = f.rooms.map(r => `<g><text class="cv-rn">${esc(r.name)}</text><text class="cv-rm" y="15">${r.m2 >= 0.05 ? r.m2.toFixed(1) + ' m²' : ''}</text></g>`).join('');
-    f.rooms.forEach((r, j) => { const g = lab.children[j]; labels.push({ g, a: g.firstChild, b: g.lastChild, box: r.box, w: Math.max(r.name.length * 6, 40) }); });
+    f.rooms.forEach((r, j) => { const g = lab.children[j]; labels.push({ g, a: g.firstChild, b: g.lastChild, box: r.box, m2: r.m2, w: Math.max(r.name.length * 7.4, 40) }); }); labels.sort((a, b) => b.m2 - a.m2);
     svg.setAttribute('aria-label', `Floor plan of ${f.name}. Arrow keys move, plus and minus zoom, 0 shows the whole floor.`);
     for (const b of levels.querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.floor === i);
     if (levels.querySelector('select')) levels.querySelector('select').value = i; }
